@@ -84,6 +84,30 @@ document.querySelectorAll<HTMLElement>('[data-comparateur]').forEach((c) => {
   maj();
 });
 
+/* ---------- 5 bis. Vidéos des réalisations : lecteur plein écran au clic ---------- */
+const lecteur = document.querySelector<HTMLDialogElement>('[data-lecteur]');
+const lecteurVideo = lecteur?.querySelector<HTMLVideoElement>('[data-lecteur-video]');
+if (lecteur && lecteurVideo && typeof lecteur.showModal === 'function') {
+  document.querySelectorAll<HTMLAnchorElement>('[data-video]').forEach((lien) => {
+    lien.addEventListener('click', (e) => {
+      e.preventDefault();
+      lecteurVideo.src = lien.dataset.video ?? '';
+      lecteur.setAttribute('aria-label', lien.dataset.titre ?? '');
+      lecteur.showModal();
+      void lecteurVideo.play().catch(() => undefined);
+    });
+  });
+  lecteur.querySelector('[data-lecteur-fermer]')?.addEventListener('click', () => lecteur.close());
+  lecteur.addEventListener('click', (e) => {
+    if (e.target === lecteur) lecteur.close();
+  });
+  lecteur.addEventListener('close', () => {
+    lecteurVideo.pause();
+    lecteurVideo.removeAttribute('src');
+    lecteurVideo.load();
+  });
+}
+
 /* ---------- 6. Mouvement riche, chargé à la demande ---------- */
 if (reduit()) {
   racine.classList.add('mouvement-reduit');
