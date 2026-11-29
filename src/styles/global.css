@@ -237,3 +237,15 @@ html.curseur-actif .curseur.est-visible {
 html.curseur-actif .curseur.est-sur-lien {
   scale: 1.7;
 }
+
+/* Cascade des titres (mots masqués, animés par GSAP) */
+.cascade {
+  display: inline-block;
+  overflow: hidden;
+  vertical-align: top;
+  padding-bottom: 0.12em;
+  margin-bottom: -0.12em;
+}
+.cascade__in {
+  display: inline-block;
+}

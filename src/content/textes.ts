@@ -43,6 +43,14 @@ export const hero = {
   passer: "Passer l'intro",
 } as const;
 
+export const bandeau = [
+  'Logo',
+  'Site web',
+  'Fiche Google',
+  'Réseaux sociaux',
+  'Vidéo motion design',
+] as const;
+
 export const constat = {
   titre: 'Vos clients vous cherchent en ligne. Vous trouvent-ils ?',
   texte:

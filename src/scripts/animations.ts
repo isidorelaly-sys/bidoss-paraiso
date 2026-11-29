@@ -29,10 +29,98 @@ function scrollFluide(): void {
   gsap.ticker.lagSmoothing(0);
 }
 
+/* Titres de section : chaque mot monte derrière un masque, en cascade (« waterfall »). */
+function titresCascade(): void {
+  tous('.titre-2').forEach((titre) => {
+    const mots = (titre.textContent ?? '').trim().split(/\s+/);
+    titre.setAttribute('aria-label', mots.join(' '));
+    titre.innerHTML = mots
+      .map((m) => `<span class="cascade" aria-hidden="true"><span class="cascade__in">${m}</span></span>`)
+      .join(' ');
+    gsap.from(tous('.cascade__in', titre), {
+      yPercent: 115,
+      rotate: 5,
+      transformOrigin: '0% 100%',
+      duration: 1.1,
+      ease: EASE.entree,
+      stagger: 0.07,
+      scrollTrigger: { trigger: titre, start: 'top 86%', once: true },
+    });
+  });
+}
+
+/* Hero : en descendant, la marque recule et s'efface, le texte monte plus vite (profondeur). */
+function heroSortie(): void {
+  const hero = document.querySelector<HTMLElement>('[data-hero]');
+  if (!hero) return;
+  const tl = gsap.timeline({
+    defaults: { ease: 'none' },
+    scrollTrigger: { trigger: hero, start: 'top top', end: 'bottom top', scrub: 0.4 },
+  });
+  tl.to(hero.querySelector('.hero__marque'), { yPercent: 18, scale: 0.88 }, 0)
+    .to(hero.querySelector('.hero__texte'), { yPercent: -14 }, 0)
+    .to(hero.querySelector('.hero__grille'), { opacity: 0.15 }, 0)
+    .to(hero.querySelector('[data-reseau]'), { scale: 1.15 }, 0);
+}
+
+/* Bandeau de services : défile en continu, accélère et change de sens avec le scroll. */
+function bandeau(): void {
+  const zone = document.querySelector<HTMLElement>('[data-bandeau]');
+  const piste = zone?.querySelector<HTMLElement>('[data-bandeau-piste]');
+  if (!zone || !piste) return;
+  zone.classList.add('est-pilote');
+  const boucle = gsap.to(piste, { xPercent: -50, duration: estMobile() ? 26 : 38, ease: 'none', repeat: -1 });
+  let sens = 1;
+  ScrollTrigger.create({
+    trigger: zone,
+    start: 'top bottom',
+    end: 'bottom top',
+    onUpdate: (st) => {
+      const v = st.getVelocity();
+      if (Math.abs(v) < 20) return;
+      sens = v > 0 ? 1 : -1;
+      gsap.to(boucle, { timeScale: sens * Math.min(1 + Math.abs(v) / 250, 6), duration: 0.2, overwrite: true });
+      gsap.to(boucle, { timeScale: sens, duration: 1.2, delay: 0.2, ease: EASE.entreeDouce });
+    },
+  });
+}
+
+/* Réalisations : l'image glisse dans son cadre (parallaxe douce) et se pose à sa taille. */
+function realisationsParallaxe(): void {
+  tous('.client__visuel').forEach((cadre) => {
+    const img = cadre.querySelector('img');
+    if (!img) return;
+    gsap.fromTo(
+      img,
+      { scale: 1.22, yPercent: -6 },
+      { scale: 1.04, yPercent: 6, ease: 'none', scrollTrigger: { trigger: cadre, start: 'top bottom', end: 'bottom top', scrub: 0.5 } },
+    );
+  });
+}
+
+/* Hexagones des services : légère inclinaison 3D qui suit la souris. */
+function servicesRelief(): void {
+  if (!pointeurFin()) return;
+  tous('.service__hex').forEach((h) => {
+    gsap.set(h, { transformPerspective: 700 });
+    const rx = gsap.quickTo(h, 'rotationX', { duration: 0.5, ease: EASE.entreeDouce });
+    const ry = gsap.quickTo(h, 'rotationY', { duration: 0.5, ease: EASE.entreeDouce });
+    h.addEventListener('pointermove', (e) => {
+      const r = h.getBoundingClientRect();
+      ry(((e.clientX - r.left) / r.width - 0.5) * 16);
+      rx(-((e.clientY - r.top) / r.height - 0.5) * 16);
+    });
+    h.addEventListener('pointerleave', () => {
+      rx(0);
+      ry(0);
+    });
+  });
+}
+
 function revelations(): void {
-  // Titres de section : montée + fondu, enfants décalés
+  // Blocs d'en-tête : montée + fondu des éléments (le titre a sa propre cascade)
   tous('[data-revele]').forEach((bloc) => {
-    gsap.from(bloc.children, {
+    gsap.from(Array.from(bloc.children).filter((c) => !c.classList.contains('titre-2')), {
       y: 32,
       opacity: 0,
       duration: DUREE.moyenne,
@@ -228,7 +316,12 @@ function microInteractions(): void {
 
 export function initialiser(): void {
   scrollFluide();
+  titresCascade();
+  heroSortie();
+  bandeau();
   revelations();
+  realisationsParallaxe();
+  servicesRelief();
   constat();
   services();
   demo();
