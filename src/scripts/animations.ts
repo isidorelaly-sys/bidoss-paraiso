@@ -7,7 +7,7 @@
 import { gsap } from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import Lenis from 'lenis';
-import { DUREE, EASE, STAGGER, estMobile, pointeurFin } from './motion';
+import { DUREE, EASE, STAGGER, estMobile, pointeurFin, scene3d } from './motion';
 
 gsap.registerPlugin(ScrollTrigger);
 ScrollTrigger.config({ ignoreMobileResize: true });
@@ -49,18 +49,28 @@ function titresCascade(): void {
   });
 }
 
-/* Hero : en descendant, la marque recule et s'efface, le texte monte plus vite (profondeur). */
+/* Hero : épinglé, la caméra 3D traverse le champ d'hexagones, le texte part en « zoom-through ». */
 function heroSortie(): void {
   const hero = document.querySelector<HTMLElement>('[data-hero]');
   if (!hero) return;
   const tl = gsap.timeline({
     defaults: { ease: 'none' },
-    scrollTrigger: { trigger: hero, start: 'top top', end: 'bottom top', scrub: 0.4 },
+    scrollTrigger: {
+      trigger: hero,
+      start: 'top top',
+      end: () => `+=${window.innerHeight * 0.9}`,
+      pin: true,
+      scrub: 0.6,
+      anticipatePin: 1,
+      onUpdate: (st) => {
+        scene3d.progression = st.progress;
+      },
+    },
   });
-  tl.to(hero.querySelector('.hero__marque'), { yPercent: 18, scale: 0.88 }, 0)
-    .to(hero.querySelector('.hero__texte'), { yPercent: -14 }, 0)
-    .to(hero.querySelector('.hero__grille'), { opacity: 0.15 }, 0)
-    .to(hero.querySelector('[data-reseau]'), { scale: 1.15 }, 0);
+  tl.to(hero.querySelector('.hero__marque'), { scale: 1.35, opacity: 0, ease: 'power2.in', duration: 0.55 }, 0)
+    .to(hero.querySelector('.hero__texte'), { scale: 1.12, yPercent: -10, opacity: 0, ease: 'power2.in', duration: 0.6 }, 0.1)
+    .to(hero.querySelector('[data-reseau]'), { scale: 1.3, opacity: 0, duration: 0.8 }, 0)
+    .to({}, { duration: 0.2 });
 }
 
 /* Bandeau de services : défile en continu, accélère et change de sens avec le scroll. */
@@ -87,6 +97,22 @@ function bandeau(): void {
 
 /* Réalisations : l'image glisse dans son cadre (parallaxe douce) et se pose à sa taille. */
 function realisationsParallaxe(): void {
+  // Entrée 3D des cartes : elles basculent depuis le fond, comme des cartes posées sur une table
+  tous('.client').forEach((carte, i) => {
+    gsap.from(carte, {
+      rotationX: 38,
+      rotationY: i % 2 ? -14 : 14,
+      z: -320,
+      yPercent: 18,
+      transformPerspective: 1100,
+      transformOrigin: '50% 100%',
+      opacity: 0,
+      duration: 1.4,
+      delay: (i % 3) * 0.12,
+      ease: EASE.entree,
+      scrollTrigger: { trigger: carte, start: 'top 92%', once: true },
+    });
+  });
   tous('.client__visuel').forEach((cadre) => {
     const img = cadre.querySelector('img');
     if (!img) return;
@@ -174,6 +200,8 @@ function services(): void {
   });
   cartes.forEach((c, i) => {
     const t = i * 0.1;
+    // Chaque hexagone pivote en 3D et vient se poser face à nous
+    tl.from(c, { rotationY: -110, rotationX: 18, z: -260, transformPerspective: 900, transformOrigin: '50% 50% -60px', opacity: 0, duration: 1.3, ease: EASE.entree }, t);
     tl.from(c.querySelector('.service__fond'), { scale: 0.4, opacity: 0, transformOrigin: '50% 50%', duration: 0.9, ease: EASE.entree }, t)
       .fromTo(c.querySelector('.service__contour'), { strokeDashoffset: 1 }, { strokeDashoffset: 0, duration: 1, ease: EASE.transition }, t + 0.1)
       .fromTo(tous('.service__icone *', c), { strokeDashoffset: 1 }, { strokeDashoffset: 0, duration: 0.8, ease: EASE.entreeDouce }, t + 0.35)

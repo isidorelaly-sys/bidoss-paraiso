@@ -69,7 +69,7 @@ const capture = (nom: string) => captures[`/assets/realisations/${nom}`]?.defaul
             ? { href: c.lien, target: '_blank', rel: 'noopener' }
             : {};
         return (
-          <li class="client" style={`--i:${i}`} data-hex-revele>
+          <li class="client" style={`--i:${i}`}>
             <Balise class="client__lien" {...attributs}>
               <div class="client__visuel">
                 {img && <Picture src={img} formats={['avif', 'webp']} widths={[400, 640, 960]} sizes="(min-width: 768px) 33vw, 100vw" alt={c.alt} loading="lazy" class={video ? 'client__img client__img--video' : 'client__img'} />}
@@ -87,7 +87,7 @@ const capture = (nom: string) => captures[`/assets/realisations/${nom}`]?.defaul
           </li>
         );
       })}
-      <li class="client client--prochaine" style={`--i:${realisations.clients.length}`} data-hex-revele>
+      <li class="client client--prochaine" style={`--i:${realisations.clients.length}`}>
         <span class="client__forme" aria-hidden="true"></span>
         <h3 class="client__titre">{realisations.prochaine.titre}</h3>
         <p>{realisations.prochaine.texte}</p>

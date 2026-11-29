@@ -3,6 +3,7 @@
  * GSAP, ScrollTrigger et Lenis sont chargés ensuite, quand le navigateur est libre.
  */
 import { demarrerReseau } from './reseau';
+import { peut3d } from './motion';
 import { quandLibre, reduit } from './motion';
 
 const racine = document.documentElement;
@@ -35,6 +36,27 @@ if (hero) {
 /* ---------- 2. Fond réseau (canvas 2D) ---------- */
 const canvas = document.querySelector<HTMLCanvasElement>('[data-reseau]');
 if (canvas) requestAnimationFrame(() => demarrerReseau(canvas));
+
+/* ---------- 2 bis. Scène 3D (Three.js) : chargée au premier geste ou après 2,5 s ---------- */
+const toile3d = document.querySelector<HTMLCanvasElement>('[data-scene3d]');
+const heroEl = document.querySelector<HTMLElement>('[data-hero]');
+if (toile3d && heroEl && peut3d()) {
+  let lance = false;
+  const lancer = (): void => {
+    if (lance) return;
+    lance = true;
+    import('./scene3d')
+      .then((m) => {
+        m.demarrerScene3d(toile3d, heroEl, document.getElementById('logo-intro'));
+        heroEl.classList.add('a-la-3d');
+      })
+      .catch(() => undefined);
+  };
+  (['pointermove', 'touchstart', 'scroll', 'keydown'] as const).forEach((e) =>
+    window.addEventListener(e, lancer, { passive: true, once: true }),
+  );
+  window.setTimeout(() => quandLibre(lancer, 1000), 2500);
+}
 
 /* ---------- 3. En-tête et compteur de progression (un seul écouteur, rAF) ---------- */
 const entete = document.querySelector<HTMLElement>('[data-entete]');
