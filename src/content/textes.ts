@@ -33,6 +33,7 @@ export const menu = [
   { libelle: 'Réalisations', ancre: '#realisations' },
   { libelle: 'Pourquoi nous', ancre: '#pourquoi' },
   { libelle: 'FAQ', ancre: '#faq' },
+  { libelle: 'Contact', ancre: '#contact' },
 ] as const;
 
 export const hero = {
@@ -42,6 +43,14 @@ export const hero = {
   boutonSecondaire: 'Voir la méthode',
   passer: "Passer l'intro",
 } as const;
+
+export const bandeau = [
+  'Logo',
+  'Site web',
+  'Fiche Google',
+  'Réseaux sociaux',
+  'Vidéo motion design',
+] as const;
 
 export const constat = {
   titre: 'Vos clients vous cherchent en ligne. Vous trouvent-ils ?',
@@ -125,6 +134,15 @@ export const realisations = {
       video: 'dixtri-le-fil-dici.mp4',
     },
     {
+      titre: 'IUFIP : « Expert »',
+      secteur: 'Université privée, Parakou',
+      travail: 'Vidéo motion design',
+      image: 'iufip-expert.jpg',
+      alt: 'Image de la vidéo IUFIP : étudiants en uniforme en salle informatique',
+      lien: '',
+      video: 'iufip-expert.mp4',
+    },
+    {
       titre: 'Portfolio d’Isidore Laly',
       secteur: 'Chef de projet marketing digital',
       travail: 'Site web',
@@ -190,6 +208,15 @@ export const faq = {
   ],
   autreQuestion: 'Une autre question ?',
   autreBouton: 'Posez-la sur WhatsApp',
+} as const;
+
+export const contacts = {
+  titre: 'Nos contacts',
+  whatsapp: 'WhatsApp',
+  appel: 'Appeler',
+  email: 'E-mail',
+  facebook: 'Facebook',
+  facebookNom: 'BIDOSS PARAISO',
 } as const;
 
 export const ctaFinal = {

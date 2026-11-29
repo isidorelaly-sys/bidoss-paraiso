@@ -7,7 +7,7 @@
 import { gsap } from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import Lenis from 'lenis';
-import { DUREE, EASE, STAGGER, estMobile, pointeurFin } from './motion';
+import { DUREE, EASE, STAGGER, estMobile, pointeurFin, scene3d } from './motion';
 
 gsap.registerPlugin(ScrollTrigger);
 ScrollTrigger.config({ ignoreMobileResize: true });
@@ -29,10 +29,165 @@ function scrollFluide(): void {
   gsap.ticker.lagSmoothing(0);
 }
 
+/* Titres de section : chaque mot monte derrière un masque, en cascade (« waterfall »). */
+function titresCascade(): void {
+  tous('.titre-2').forEach((titre) => {
+    const mots = (titre.textContent ?? '').trim().split(/\s+/);
+    titre.setAttribute('aria-label', mots.join(' '));
+    titre.innerHTML = mots
+      .map((m) => `<span class="cascade" aria-hidden="true"><span class="cascade__in">${m}</span></span>`)
+      .join(' ');
+    gsap.from(tous('.cascade__in', titre), {
+      yPercent: 115,
+      rotate: 5,
+      transformOrigin: '0% 100%',
+      duration: 1.1,
+      ease: EASE.entree,
+      stagger: 0.07,
+      scrollTrigger: { trigger: titre, start: 'top 86%', once: true },
+    });
+  });
+}
+
+/* Hero : épinglé, la caméra 3D traverse le champ d'hexagones, le texte part en « zoom-through ». */
+function heroSortie(): void {
+  const hero = document.querySelector<HTMLElement>('[data-hero]');
+  if (!hero) return;
+  const tl = gsap.timeline({
+    defaults: { ease: 'none' },
+    scrollTrigger: {
+      trigger: hero,
+      start: 'top top',
+      end: () => `+=${window.innerHeight * 0.9}`,
+      pin: true,
+      scrub: 0.6,
+      anticipatePin: 1,
+      onUpdate: (st) => {
+        scene3d.progression = st.progress;
+      },
+    },
+  });
+  tl.to(hero.querySelector('.hero__marque'), { scale: 1.35, opacity: 0, ease: 'power2.in', duration: 0.55 }, 0)
+    .to(hero.querySelector('.hero__texte'), { scale: 1.12, yPercent: -10, opacity: 0, ease: 'power2.in', duration: 0.6 }, 0.1)
+    .to(hero.querySelector('[data-reseau]'), { scale: 1.3, opacity: 0, duration: 0.8 }, 0)
+    .to({}, { duration: 0.2 });
+}
+
+/* Bandeau de services : défile en continu, accélère et change de sens avec le scroll. */
+function bandeau(): void {
+  const zone = document.querySelector<HTMLElement>('[data-bandeau]');
+  const piste = zone?.querySelector<HTMLElement>('[data-bandeau-piste]');
+  if (!zone || !piste) return;
+  zone.classList.add('est-pilote');
+  const boucle = gsap.to(piste, { xPercent: -50, duration: estMobile() ? 26 : 38, ease: 'none', repeat: -1 });
+  let sens = 1;
+  ScrollTrigger.create({
+    trigger: zone,
+    start: 'top bottom',
+    end: 'bottom top',
+    onUpdate: (st) => {
+      const v = st.getVelocity();
+      if (Math.abs(v) < 20) return;
+      sens = v > 0 ? 1 : -1;
+      gsap.to(boucle, { timeScale: sens * Math.min(1 + Math.abs(v) / 250, 6), duration: 0.2, overwrite: true });
+      gsap.to(boucle, { timeScale: sens, duration: 1.2, delay: 0.2, ease: EASE.entreeDouce });
+    },
+  });
+}
+
+/* Réalisations : l'image glisse dans son cadre (parallaxe douce) et se pose à sa taille. */
+function realisationsParallaxe(): void {
+  // Entrée 3D des cartes : elles basculent depuis le fond, comme des cartes posées sur une table
+  tous('.client').forEach((carte, i) => {
+    gsap.from(carte, {
+      rotationX: 38,
+      rotationY: i % 2 ? -14 : 14,
+      z: -320,
+      yPercent: 18,
+      transformPerspective: 1100,
+      transformOrigin: '50% 100%',
+      opacity: 0,
+      duration: 1.4,
+      delay: (i % 3) * 0.12,
+      ease: EASE.entree,
+      scrollTrigger: { trigger: carte, start: 'top 92%', once: true },
+    });
+  });
+  tous('.client__visuel').forEach((cadre) => {
+    const img = cadre.querySelector('img');
+    if (!img) return;
+    gsap.fromTo(
+      img,
+      { scale: 1.22, yPercent: -6 },
+      { scale: 1.04, yPercent: 6, ease: 'none', scrollTrigger: { trigger: cadre, start: 'top bottom', end: 'bottom top', scrub: 0.5 } },
+    );
+  });
+}
+
+/* Hexagones des services : légère inclinaison 3D qui suit la souris. */
+function servicesRelief(): void {
+  if (!pointeurFin()) return;
+  tous('.service__hex').forEach((h) => {
+    gsap.set(h, { transformPerspective: 700 });
+    const rx = gsap.quickTo(h, 'rotationX', { duration: 0.5, ease: EASE.entreeDouce });
+    const ry = gsap.quickTo(h, 'rotationY', { duration: 0.5, ease: EASE.entreeDouce });
+    h.addEventListener('pointermove', (e) => {
+      const r = h.getBoundingClientRect();
+      ry(((e.clientX - r.left) / r.width - 0.5) * 16);
+      rx(-((e.clientY - r.top) / r.height - 0.5) * 16);
+    });
+    h.addEventListener('pointerleave', () => {
+      rx(0);
+      ry(0);
+    });
+  });
+}
+
+/* Entrées 3D partout : questions, valeurs, étapes, contacts basculent depuis la profondeur. */
+function entrees3d(): void {
+  const groupes: [string, gsap.TweenVars][] = [
+    ['.question', { rotationX: -75, transformOrigin: '50% 0%', z: -120 }],
+    ['[data-valeur]', { rotationY: 80, transformOrigin: '0% 50%', z: -200 }],
+    ['.etape', { rotationY: -90, transformOrigin: '50% 50%', z: -160 }],
+    ['.contact-carte', { rotationX: 70, rotationZ: -6, transformOrigin: '50% 100%', z: -220 }],
+    ['.faq__autre', { rotationX: 60, transformOrigin: '50% 100%', z: -150 }],
+  ];
+  groupes.forEach(([sel, depart]) => {
+    tous(sel).forEach((el, i) => {
+      gsap.from(el, {
+        ...depart,
+        transformPerspective: 900,
+        opacity: 0,
+        duration: 1.2,
+        delay: (i % 4) * 0.1,
+        ease: EASE.entree,
+        scrollTrigger: { trigger: el, start: 'top 92%', once: true },
+      });
+    });
+  });
+  // Relief au doigt et à la souris sur les cartes de contact
+  if (pointeurFin()) {
+    tous('.contact-carte, .client__lien').forEach((c) => {
+      gsap.set(c, { transformPerspective: 800 });
+      const rx = gsap.quickTo(c, 'rotationX', { duration: 0.5, ease: EASE.entreeDouce });
+      const ry = gsap.quickTo(c, 'rotationY', { duration: 0.5, ease: EASE.entreeDouce });
+      c.addEventListener('pointermove', (e) => {
+        const r = c.getBoundingClientRect();
+        ry(((e.clientX - r.left) / r.width - 0.5) * 12);
+        rx(-((e.clientY - r.top) / r.height - 0.5) * 12);
+      });
+      c.addEventListener('pointerleave', () => {
+        rx(0);
+        ry(0);
+      });
+    });
+  }
+}
+
 function revelations(): void {
-  // Titres de section : montée + fondu, enfants décalés
+  // Blocs d'en-tête : montée + fondu des éléments (le titre a sa propre cascade)
   tous('[data-revele]').forEach((bloc) => {
-    gsap.from(bloc.children, {
+    gsap.from(Array.from(bloc.children).filter((c) => !c.classList.contains('titre-2')), {
       y: 32,
       opacity: 0,
       duration: DUREE.moyenne,
@@ -86,6 +241,8 @@ function services(): void {
   });
   cartes.forEach((c, i) => {
     const t = i * 0.1;
+    // Chaque hexagone pivote en 3D et vient se poser face à nous
+    tl.from(c, { rotationY: -110, rotationX: 18, z: -260, transformPerspective: 900, transformOrigin: '50% 50% -60px', opacity: 0, duration: 1.3, ease: EASE.entree }, t);
     tl.from(c.querySelector('.service__fond'), { scale: 0.4, opacity: 0, transformOrigin: '50% 50%', duration: 0.9, ease: EASE.entree }, t)
       .fromTo(c.querySelector('.service__contour'), { strokeDashoffset: 1 }, { strokeDashoffset: 0, duration: 1, ease: EASE.transition }, t + 0.1)
       .fromTo(tous('.service__icone *', c), { strokeDashoffset: 1 }, { strokeDashoffset: 0, duration: 0.8, ease: EASE.entreeDouce }, t + 0.35)
@@ -179,8 +336,7 @@ function pourquoi(): void {
   const valeurs = tous('[data-valeur]');
   if (!valeurs.length) return;
   const tl = gsap.timeline({ scrollTrigger: { trigger: '[data-valeurs]', start: 'top 80%', once: true } });
-  tl.from(valeurs, { y: 28, opacity: 0, duration: DUREE.moyenne, ease: EASE.entreeDouce, stagger: STAGGER.normal })
-    .fromTo(tous('.valeur__icone *'), { strokeDashoffset: 1 }, { strokeDashoffset: 0, duration: 0.7, ease: EASE.entreeDouce, stagger: 0.04 }, 0.15);
+  tl.fromTo(tous('.valeur__icone *'), { strokeDashoffset: 1 }, { strokeDashoffset: 0, duration: 0.7, ease: EASE.entreeDouce, stagger: 0.04 }, 0.15);
 }
 
 function ctaFinal(): void {
@@ -228,7 +384,13 @@ function microInteractions(): void {
 
 export function initialiser(): void {
   scrollFluide();
+  titresCascade();
+  heroSortie();
+  bandeau();
   revelations();
+  realisationsParallaxe();
+  servicesRelief();
+  entrees3d();
   constat();
   services();
   demo();

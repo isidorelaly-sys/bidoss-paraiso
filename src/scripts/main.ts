@@ -3,6 +3,7 @@
  * GSAP, ScrollTrigger et Lenis sont chargés ensuite, quand le navigateur est libre.
  */
 import { demarrerReseau } from './reseau';
+import { charger3d } from './charger3d';
 import { quandLibre, reduit } from './motion';
 
 const racine = document.documentElement;
@@ -35,6 +36,9 @@ if (hero) {
 /* ---------- 2. Fond réseau (canvas 2D) ---------- */
 const canvas = document.querySelector<HTMLCanvasElement>('[data-reseau]');
 if (canvas) requestAnimationFrame(() => demarrerReseau(canvas));
+
+/* ---------- 2 bis. Scène 3D globale ---------- */
+charger3d();
 
 /* ---------- 3. En-tête et compteur de progression (un seul écouteur, rAF) ---------- */
 const entete = document.querySelector<HTMLElement>('[data-entete]');

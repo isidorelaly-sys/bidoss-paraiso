@@ -1,0 +1,73 @@
+---
+import { bandeau } from '../../content/textes';
+// Le bandeau défile tout seul ; la liste est répétée pour une boucle sans couture.
+---
+
+<div class="bandeau fond-nuit" data-bandeau>
+  <p class="sr-only">{bandeau.join(', ')}</p>
+  <div class="bandeau__piste" aria-hidden="true" data-bandeau-piste>
+    {[0, 1].map(() => (
+      <ul class="bandeau__liste">
+        {bandeau.map((b) => (
+          <li class="bandeau__item">
+            <span>{b}</span>
+            <svg class="bandeau__hex" viewBox="0 0 20 23"><polygon points="10,1 19,6 19,17 10,22 1,17 1,6" /></svg>
+          </li>
+        ))}
+      </ul>
+    ))}
+  </div>
+</div>
+
+<style>
+  .bandeau {
+    overflow: hidden;
+    padding: clamp(1.25rem, 3vw, 2rem) 0;
+    border-block: 1px solid color-mix(in srgb, var(--or) 30%, transparent);
+  }
+  .bandeau__piste {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    width: max-content;
+  }
+  .bandeau__liste {
+    display: flex;
+    flex: none;
+  }
+  .bandeau__item {
+    display: flex;
+    align-items: center;
+    gap: clamp(1.25rem, 3vw, 2.5rem);
+    padding-right: clamp(1.25rem, 3vw, 2.5rem);
+    font: 600 clamp(1.75rem, 5vw, 3.5rem)/1 var(--font-titre);
+    letter-spacing: -0.01em;
+    color: var(--or);
+    white-space: nowrap;
+  }
+  .bandeau__item:nth-child(even) span {
+    color: transparent;
+    -webkit-text-stroke: 1.5px var(--or-pale);
+  }
+  .bandeau__hex {
+    width: 0.55em;
+    flex: none;
+  }
+  .bandeau__hex polygon {
+    fill: var(--or);
+  }
+  /* Défilement CSS (léger) ; GSAP en module la vitesse au scroll s'il est chargé */
+  @media (prefers-reduced-motion: no-preference) {
+    .bandeau__piste {
+      animation: defile 38s linear infinite;
+    }
+    :global(html.js) .bandeau.est-pilote .bandeau__piste {
+      animation: none;
+    }
+  }
+  @keyframes defile {
+    to {
+      translate: -50% 0;
+    }
+  }
+</style>

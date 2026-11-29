@@ -18,3 +18,20 @@ export const quandLibre = (fn: () => void, delai = 1500): void => {
   if ('requestIdleCallback' in window) window.requestIdleCallback(fn, { timeout: delai });
   else setTimeout(fn, 200);
 };
+
+/** État partagé entre le défilement (GSAP) et la scène 3D. */
+export const scene3d = { progression: 0 };
+
+/** WebGL disponible et appareil assez puissant pour la 3D ? */
+export const peut3d = (): boolean => {
+  if (reduit()) return false;
+  const nav = navigator as Navigator & { deviceMemory?: number; connection?: { saveData?: boolean } };
+  if (nav.connection?.saveData) return false;
+  if ((nav.deviceMemory ?? 4) < 1) return false;
+  try {
+    const c = document.createElement('canvas');
+    return !!(c.getContext('webgl2') || c.getContext('webgl'));
+  } catch {
+    return false;
+  }
+};
