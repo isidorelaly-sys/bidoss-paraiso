@@ -112,8 +112,18 @@ export const realisations = {
   /**
    * Réalisations clients. Pour en ajouter une : déposez une capture dans
    * assets/realisations/ et copiez un bloc ci-dessous (lien facultatif : '' si aucun).
+   * Pour une vidéo : déposez le fichier .mp4 dans public/videos/ et indiquez son nom dans « video ».
    */
   clients: [
+    {
+      titre: 'Dixtri Textile : « Le fil d’ici »',
+      secteur: 'Linges Sùsù, fabriqués au Bénin',
+      travail: 'Vidéo motion design',
+      image: 'dixtri-le-fil-dici.jpg',
+      alt: 'Image de la vidéo Dixtri Textile : serviettes Sùsù avec leur étiquette rouge',
+      lien: '',
+      video: 'dixtri-le-fil-dici.mp4',
+    },
     {
       titre: 'Portfolio d’Isidore Laly',
       secteur: 'Chef de projet marketing digital',
@@ -121,6 +131,7 @@ export const realisations = {
       image: 'portfolio-isidore-laly.png',
       alt: 'Page d’accueil du portfolio d’Isidore Laly',
       lien: 'https://isidorelaly-sys.github.io/Portfolio/',
+      video: '',
     },
     {
       titre: 'MoMo Manager',
@@ -129,8 +140,11 @@ export const realisations = {
       image: 'momo-manager.jpg',
       alt: 'Écran de connexion de l’application MoMo Manager',
       lien: 'https://momo-manager1-dashboard.netlify.app/',
+      video: '',
     },
   ],
+  lireVideo: 'Regarder la vidéo',
+  fermerVideo: 'Fermer la vidéo',
   prochaine: {
     titre: 'Votre projet, ici ?',
     texte: 'La prochaine réalisation peut être la vôtre.',

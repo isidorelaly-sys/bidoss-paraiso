@@ -2,6 +2,7 @@
 import { Picture } from 'astro:assets';
 import type { ImageMetadata } from 'astro';
 import Bouton from '../ui/Bouton.astro';
+import Icone from '../ui/Icone.astro';
 import { contact, realisations } from '../../content/textes';
 
 // Les images avant / après sont lues dans assets/avant-apres/.
@@ -60,12 +61,24 @@ const capture = (nom: string) => captures[`/assets/realisations/${nom}`]?.defaul
     <ul class="clients">
       {realisations.clients.map((c, i) => {
         const img = capture(c.image);
-        const Balise = c.lien ? 'a' : 'div';
+        const video = c.video ? `/videos/${c.video}` : '';
+        const Balise = c.lien || video ? 'a' : 'div';
+        const attributs = video
+          ? { href: video, 'data-video': video, 'data-titre': c.titre }
+          : c.lien
+            ? { href: c.lien, target: '_blank', rel: 'noopener' }
+            : {};
         return (
           <li class="client" style={`--i:${i}`} data-hex-revele>
-            <Balise class="client__lien" {...(c.lien ? { href: c.lien, target: '_blank', rel: 'noopener' } : {})}>
+            <Balise class="client__lien" {...attributs}>
               <div class="client__visuel">
-                {img && <Picture src={img} formats={['avif', 'webp']} widths={[400, 640, 960]} sizes="(min-width: 768px) 33vw, 100vw" alt={c.alt} loading="lazy" class="client__img" />}
+                {img && <Picture src={img} formats={['avif', 'webp']} widths={[400, 640, 960]} sizes="(min-width: 768px) 33vw, 100vw" alt={c.alt} loading="lazy" class={video ? 'client__img client__img--video' : 'client__img'} />}
+                {video && (
+                  <span class="client__lecture">
+                    <Icone nom="lecture" taille={20} />
+                    {realisations.lireVideo}
+                  </span>
+                )}
               </div>
               <p class="client__type">{c.travail}</p>
               <h3 class="client__titre">{c.titre}</h3>
@@ -82,6 +95,12 @@ const capture = (nom: string) => captures[`/assets/realisations/${nom}`]?.defaul
       </li>
     </ul>
   </div>
+
+  <!-- Lecteur vidéo : chargé seulement au clic (rien n'est téléchargé avant) -->
+  <dialog class="lecteur" data-lecteur aria-label={realisations.lireVideo}>
+    <button type="button" class="lecteur__fermer" data-lecteur-fermer aria-label={realisations.fermerVideo}>×</button>
+    <video class="lecteur__video" controls playsinline preload="none" data-lecteur-video></video>
+  </dialog>
 </section>
 
 <style>
@@ -234,6 +253,56 @@ const capture = (nom: string) => captures[`/assets/realisations/${nom}`]?.defaul
   }
   a.client__lien:hover :global(.client__img) {
     scale: 1.04;
+  }
+  .client__visuel {
+    position: relative;
+  }
+  .client__visuel :global(.client__img--video) {
+    object-position: center 55%;
+  }
+  .client__lecture {
+    position: absolute;
+    left: 12px;
+    bottom: 12px;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 14px;
+    border-radius: 999px;
+    background: var(--or);
+    color: var(--nuit);
+    font: 600 0.875rem/1 var(--font-texte);
+  }
+  .lecteur {
+    margin: auto;
+    width: min(92vw, calc(88svh * 9 / 16));
+    padding: 0;
+    border: 0;
+    border-radius: var(--rayon);
+    background: var(--nuit);
+    overflow: visible;
+  }
+  .lecteur::backdrop {
+    background: color-mix(in srgb, var(--nuit) 88%, transparent);
+  }
+  .lecteur__video {
+    display: block;
+    width: 100%;
+    aspect-ratio: 9 / 16;
+    border-radius: var(--rayon);
+    background: var(--nuit);
+  }
+  .lecteur__fermer {
+    position: absolute;
+    top: 10px;
+    right: 10px;
+    z-index: 1;
+    width: 44px;
+    height: 44px;
+    border-radius: 50%;
+    background: var(--or);
+    color: var(--nuit);
+    font: 600 1.75rem/1 var(--font-texte);
   }
   .client__type {
     margin-top: 1rem;
