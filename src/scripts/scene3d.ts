@@ -1,16 +1,18 @@
 /**
- * Scène 3D de l'accueil (Three.js, chargée à la demande).
- * Des hexagones dorés en métal flottent en profondeur ; un grand anneau
- * hexagonal tourne derrière le logo. Au défilement, la caméra traverse le champ.
- * Le logo officiel n'est jamais redessiné : seules des formes hexagonales
- * abstraites (motif de la charte) sont en 3D.
+ * Scène 3D du site (Three.js, chargée à la demande), placée DERRIÈRE tout le contenu.
+ * Les couleurs des sections sont peintes par la scène elle-même (zones découpées),
+ * les sections deviennent transparentes : le texte reste toujours au premier plan.
+ *
+ * Principe : peu de pièces, bien placées. Un grand cadre hexagonal doré tourne
+ * autour du symbole du logo (accueil) ; quelques cadres et hexagones pleins
+ * glissent sur les bords pendant le défilement, à des vitesses différentes (profondeur).
+ * Le logo officiel n'est jamais redessiné : seules des formes hexagonales de la charte.
  */
 import {
   ACESFilmicToneMapping,
   Color,
   DirectionalLight,
   ExtrudeGeometry,
-  Fog,
   HemisphereLight,
   InstancedMesh,
   MathUtils,
@@ -29,8 +31,7 @@ import {
 } from 'three';
 import { estMobile, scene3d as etat } from './motion';
 
-const PETROLE = 0x075560;
-const OR = 0xd9b24a;
+const OR = new Color(0xe2bd57);
 
 /* Hexagone (pointe en haut) de rayon r, éventuellement percé. */
 const formeHex = (r: number, trou = 0): Shape => {
@@ -51,74 +52,72 @@ const formeHex = (r: number, trou = 0): Shape => {
   return s;
 };
 
+interface Zone { el: HTMLElement; couleur: Color; }
+
 export function demarrerScene3d(canvas: HTMLCanvasElement, hero: HTMLElement | null, logo: Element | null): void {
   const mobile = estMobile();
-  const renderer = new WebGLRenderer({ canvas, antialias: !mobile, alpha: true, powerPreference: 'high-performance' });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, mobile ? 1.25 : 1.5));
+  const renderer = new WebGLRenderer({ canvas, antialias: true, alpha: false, powerPreference: 'high-performance' });
+  const dpr = Math.min(window.devicePixelRatio || 1, mobile ? 1.75 : 1.5);
+  renderer.setPixelRatio(dpr);
   renderer.outputColorSpace = SRGBColorSpace;
   renderer.toneMapping = ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.15;
+  renderer.toneMappingExposure = 1.2;
+  renderer.autoClear = false;
 
   const scene = new Scene();
-  scene.fog = new Fog(new Color(PETROLE), 8, 40);
-  // Éclairage léger (sans carte d'environnement, coûteuse sur mobile) : ciel chaud + soleil + contre-jour
-  scene.add(new HemisphereLight(0xfff4d6, 0x04343c, 1.6));
-  const soleil = new DirectionalLight(0xfff1cc, 3.2);
-  soleil.position.set(6, 8, 10);
+  scene.add(new HemisphereLight(0xfff6de, 0x0a3a40, 2.0));
+  const soleil = new DirectionalLight(0xfff1cc, 3.0);
+  soleil.position.set(5, 9, 10);
   scene.add(soleil);
-  const contre = new DirectionalLight(0x9fe3e8, 1.4);
+  const contre = new DirectionalLight(0xbfeff2, 1.2);
   contre.position.set(-8, -4, -6);
   scene.add(contre);
 
-  const camera = new PerspectiveCamera(mobile ? 62 : 48, 1, 0.1, 80);
-  camera.position.set(0, 0, 14);
+  const CAM_Z = 14;
+  const camera = new PerspectiveCamera(mobile ? 58 : 46, 1, 0.1, 80);
+  camera.position.set(0, 0, CAM_Z);
 
-  const or = new MeshStandardMaterial({ color: OR, metalness: 0.55, roughness: 0.3 });
-  const orMat = new MeshStandardMaterial({ color: OR, metalness: 0.45, roughness: 0.45 });
+  const matCadre = new MeshStandardMaterial({ color: OR, metalness: 0.6, roughness: 0.28, emissive: 0x2a1d00 });
+  const geoCadre = new ExtrudeGeometry(formeHex(3.4, 3.02), { depth: 0.3, bevelEnabled: true, bevelThickness: 0.07, bevelSize: 0.05, bevelSegments: 3, curveSegments: 1 });
+  geoCadre.center();
 
-  /* Le grand anneau hexagonal (cadre lumineux derrière le logo) */
-  const anneau = new Mesh(
-    new ExtrudeGeometry(formeHex(3.4, 3.0), { depth: 0.35, bevelEnabled: true, bevelThickness: 0.08, bevelSize: 0.06, bevelSegments: 2 }),
-    or,
-  );
-  anneau.geometry.center();
+  /* 1. Le grand cadre autour du symbole du logo (accueil seulement) */
+  const anneau = new Mesh(geoCadre, matCadre);
+  anneau.visible = !!hero;
   scene.add(anneau);
 
-  /* Le champ d'hexagones pleins (instanciés : un seul appel de dessin) */
-  const N = mobile ? 42 : 70;
-  const prisme = new ExtrudeGeometry(formeHex(0.5), { depth: 0.22, bevelEnabled: true, bevelThickness: 0.05, bevelSize: 0.04, bevelSegments: 1 });
-  prisme.center();
-  const champ = new InstancedMesh(prisme, orMat, N);
-  scene.add(champ);
-  const items = Array.from({ length: N }, () => ({
-    p: new Vector3(MathUtils.randFloatSpread(mobile ? 13 : 26), MathUtils.randFloatSpread(mobile ? 22 : 15), MathUtils.randFloat(-34, 6)),
-    zMax: 7,
-    r: new Vector3(Math.random() * 6, Math.random() * 6, Math.random() * 6),
-    v: new Vector3(MathUtils.randFloatSpread(0.6), MathUtils.randFloatSpread(0.6), MathUtils.randFloatSpread(0.3)),
-    s: MathUtils.randFloat(mobile ? 0.6 : 0.45, mobile ? 1.5 : 1.25),
-    flotte: Math.random() * Math.PI * 2,
-  }));
-  // Devant le texte : seulement sur les bords, jamais par-dessus les mots
-  items.forEach((it) => {
-    const bord = mobile ? 5.5 : 10;
-    if (Math.abs(it.p.x) < bord) {
-      it.zMax = mobile ? -12 : -8;
-      if (it.p.z > it.zMax) it.p.z = MathUtils.randFloat(-30, it.zMax);
-    }
-  });
-
-  /* Anneaux secondaires : ils traversent tout le site au fil du défilement, sur les côtés */
-  const nbCotes = mobile ? 2 : 3;
+  /* 2. Cadres sur les côtés : peu nombreux, ils accompagnent la lecture */
+  const nbCotes = mobile ? 2 : 4;
   const cotes = Array.from({ length: nbCotes }, (_, i) => {
-    const mesh = new Mesh(anneau.geometry, or);
+    const mat = matCadre.clone();
+    const mesh = new Mesh(geoCadre, mat);
     scene.add(mesh);
     return {
       mesh,
-      x: (i % 2 ? 1 : -1) * (mobile ? 4.2 : 9.5),
-      y: -9 - i * 9,
-      z: MathUtils.randFloat(-6, -1),
-      s: MathUtils.randFloat(mobile ? 0.28 : 0.32, mobile ? 0.4 : 0.5),
-      vr: MathUtils.randFloat(0.4, 0.8) * (i % 2 ? -1 : 1),
+      mat,
+      x: (i % 2 ? 1 : -1) * (mobile ? 3.6 : 9),
+      y: -7 - i * (mobile ? 11 : 7),
+      z: mobile ? -3 - i : -2 - (i % 2) * 3,
+      s: mobile ? 0.3 : 0.34 + (i % 2) * 0.08,
+      vr: (i % 2 ? -1 : 1) * 0.35,
+    };
+  });
+
+  /* 3. Quelques hexagones pleins, sur les bords, à différentes profondeurs */
+  const N = mobile ? 6 : 16;
+  const geoPlein = new ExtrudeGeometry(formeHex(0.5), { depth: 0.2, bevelEnabled: true, bevelThickness: 0.05, bevelSize: 0.04, bevelSegments: 2, curveSegments: 1 });
+  geoPlein.center();
+  const matPlein = new MeshStandardMaterial({ color: 0xffffff, metalness: 0.55, roughness: 0.32, emissive: 0x1e1500 });
+  const champ = new InstancedMesh(geoPlein, matPlein, N);
+  scene.add(champ);
+  const items = Array.from({ length: N }, (_, i) => {
+    const cote = i % 2 ? 1 : -1;
+    return {
+      p: new Vector3(cote * MathUtils.randFloat(mobile ? 2.6 : 6, mobile ? 4.2 : 11), MathUtils.randFloatSpread(20), MathUtils.randFloat(mobile ? -10 : -14, mobile ? -2 : 2)),
+      r: new Vector3(Math.random() * 6, Math.random() * 6, Math.random() * 6),
+      v: new Vector3(MathUtils.randFloatSpread(0.35), MathUtils.randFloatSpread(0.35), MathUtils.randFloatSpread(0.15)),
+      s: MathUtils.randFloat(mobile ? 0.55 : 0.5, mobile ? 0.9 : 1.1),
+      flotte: Math.random() * Math.PI * 2,
     };
   });
 
@@ -126,29 +125,39 @@ export function demarrerScene3d(canvas: HTMLCanvasElement, hero: HTMLElement | n
   const q = new Quaternion();
   const o = new Object3D();
   const echelle = new Vector3();
-  const CAM_Z = 14;
+  const proj = new Vector3();
+  const teinte = new Color();
 
-  /* Position de l'anneau principal : derrière le symbole du logo (accueil seulement) */
+  /* Les zones colorées du site (fonds des sections), peintes par la scène */
+  const zones: Zone[] = Array.from(document.querySelectorAll<HTMLElement>('.fond-ivoire, .fond-nuit, .fond-petrole')).map((el) => ({
+    el,
+    couleur: new Color().setStyle(getComputedStyle(el).backgroundColor),
+  }));
+  const fondPage = new Color().setStyle(getComputedStyle(document.body).backgroundColor || '#F8F5EC');
+  let rects: { haut: number; bas: number; gauche: number; droite: number; c: Color }[] = [];
+  const couleurA = (yEcran: number): Color => {
+    for (let i = rects.length - 1; i >= 0; i--) {
+      const r = rects[i]!;
+      if (yEcran >= r.haut && yEcran < r.bas) return r.c;
+    }
+    return fondPage;
+  };
+
+  /* Cadre principal : derrière le symbole du logo */
   const ancre = new Vector3();
   let echelleAnneau = 1;
-  anneau.visible = !!hero;
   const placerAnneau = (): void => {
     if (!hero) return;
     const rl = logo?.getBoundingClientRect();
-    if (!rl || !rl.width) {
-      ancre.set(0, 1.5, 0);
-      return;
-    }
-    const sy = window.scrollY;
+    if (!rl || !rl.width) return void ancre.set(0, 1.5, 0);
     const nx = ((rl.left + rl.width / 2) / window.innerWidth) * 2 - 1;
-    const ny = -(((rl.top + sy + rl.height * 0.25) / window.innerHeight) * 2 - 1);
+    const ny = -(((rl.top + window.scrollY + rl.height * 0.25) / window.innerHeight) * 2 - 1);
     const v = new Vector3(nx, ny, 0.5).unproject(camera).sub(camera.position).normalize();
     ancre.copy(camera.position).addScaledVector(v, -camera.position.z / v.z);
     const hauteurMonde = 2 * Math.tan(MathUtils.degToRad(camera.fov / 2)) * CAM_Z;
-    echelleAnneau = Math.max(0.35, ((rl.height * 0.6) / window.innerHeight) * hauteurMonde / 6.8);
+    echelleAnneau = Math.max(0.3, (((rl.height * 0.62) / window.innerHeight) * hauteurMonde) / 6.8);
   };
 
-  /* Demi-hauteur visible (en unités 3D) à une profondeur z */
   const demiHauteur = (z: number): number => Math.tan(MathUtils.degToRad(camera.fov / 2)) * (CAM_Z - z);
 
   const redimensionner = (): void => {
@@ -160,8 +169,23 @@ export function demarrerScene3d(canvas: HTMLCanvasElement, hero: HTMLElement | n
     camera.updateMatrixWorld();
     placerAnneau();
   };
+  /* Les pièces restent sur les bords de l'écran, quelle que soit leur profondeur */
+  const demiLargeur = (z: number): number => demiHauteur(z) * camera.aspect;
+  const placerBords = (): void => {
+    items.forEach((it, i) => {
+      const cote = i % 2 ? 1 : -1;
+      it.p.x = cote * demiLargeur(it.p.z) * MathUtils.randFloat(mobile ? 0.78 : 0.62, mobile ? 0.98 : 0.95);
+    });
+    cotes.forEach((c, i) => {
+      c.x = (i % 2 ? 1 : -1) * demiLargeur(c.z) * (mobile ? 0.98 : 0.82);
+    });
+  };
   redimensionner();
-  window.addEventListener('resize', redimensionner, { passive: true });
+  placerBords();
+  window.addEventListener('resize', () => {
+    redimensionner();
+    placerBords();
+  }, { passive: true });
   [1200, 2800].forEach((d) => window.setTimeout(() => window.scrollY < 10 && placerAnneau(), d));
 
   /* Souris (ordinateur) ou inclinaison du téléphone : la caméra suit doucement */
@@ -172,97 +196,107 @@ export function demarrerScene3d(canvas: HTMLCanvasElement, hero: HTMLElement | n
   }, { passive: true });
   window.addEventListener('deviceorientation', (e) => {
     if (e.gamma == null || e.beta == null) return;
-    cible.x = MathUtils.clamp(e.gamma / 30, -1, 1);
-    cible.y = MathUtils.clamp((e.beta - 45) / 30, -1, 1);
+    cible.x = MathUtils.clamp(e.gamma / 35, -1, 1);
+    cible.y = MathUtils.clamp((e.beta - 45) / 35, -1, 1);
   }, { passive: true });
 
-  /* Le brouillard prend la couleur de la section affichée : les formes lointaines s'y fondent */
-  const couleurFond = new Color(PETROLE);
-  const lireFond = (): void => {
-    let el = document.elementFromPoint(window.innerWidth / 2, window.innerHeight / 2) as HTMLElement | null;
-    while (el && el !== document.body) {
-      const c = getComputedStyle(el).backgroundColor;
-      if (c && c !== 'transparent' && !c.startsWith('rgba(0, 0, 0, 0)')) {
-        couleurFond.setStyle(c);
-        return;
-      }
-      el = el.parentElement;
-    }
+  /* Fondu d'une couleur vers le fond de sa zone selon la profondeur (remplace le brouillard) */
+  const fondre = (cible3d: Color, pos: Vector3, base: Color): void => {
+    proj.copy(pos).project(camera);
+    const yEcran = (1 - (proj.y + 1) / 2) * window.innerHeight;
+    const f = MathUtils.clamp((2 - pos.z) / 22, 0, 0.72);
+    cible3d.copy(base).lerp(couleurA(yEcran), f);
   };
-  const brouillard = scene.fog as Fog;
 
   let t0 = performance.now();
   let temps = 0;
-  let image = 0;
-  let pPrec = 0;
   let scrollPrec = window.scrollY;
+  let premier = true;
   const boucle = (now: number): void => {
     requestAnimationFrame(boucle);
     const dt = Math.min((now - t0) / 1000, 0.05);
     t0 = now;
     if (document.hidden) return;
     temps += dt;
-    image++;
-    const p = hero ? etat.progression : 1; // 0 → 1 pendant la traversée de l'accueil
-    const dp = p - pPrec;
-    pPrec = p;
+    const p = hero ? etat.progression : 1;
     const sy = window.scrollY;
     const dy = sy - scrollPrec;
     scrollPrec = sy;
-    if (image % 12 === 0) lireFond();
-    brouillard.color.lerp(couleurFond, 0.08);
 
-    // Caméra : suit le pointeur ou l'inclinaison
-    camera.position.x += (cible.x * 1.4 - camera.position.x) * 0.04;
-    camera.position.y += (-cible.y * 0.9 - camera.position.y) * 0.04;
+    // Zones visibles (fonds des sections)
+    rects = [];
+    zones.forEach((z) => {
+      const r = z.el.getBoundingClientRect();
+      if (r.bottom > 0 && r.top < window.innerHeight && r.width > 0) rects.push({ haut: r.top, bas: r.bottom, gauche: r.left, droite: r.right, c: z.couleur });
+    });
+
+    camera.position.x += (cible.x * 1.1 - camera.position.x) * 0.035;
+    camera.position.y += (-cible.y * 0.7 - camera.position.y) * 0.035;
     camera.lookAt(camera.position.x * 0.3, camera.position.y * 0.3, 0);
 
-    // Anneau principal : tourne autour du logo, puis vient vers nous et on passe à travers
+    // Cadre principal : tourne lentement autour du symbole, puis vient vers nous et on passe à travers
     if (hero) {
       const k = MathUtils.smoothstep(p, 0, 0.6);
       anneau.visible = p < 0.98;
       anneau.position.set(ancre.x * (1 - k), ancre.y * (1 - k), ancre.z + k * 15);
-      anneau.rotation.y = temps * 0.9 * (1 - k);
-      anneau.rotation.x = Math.sin(temps * 0.5) * 0.25 * (1 - k);
-      anneau.rotation.z = temps * 0.05;
+      anneau.rotation.set(Math.sin(temps * 0.45) * 0.22 * (1 - k), temps * 0.6 * (1 - k), temps * 0.04);
       anneau.scale.setScalar(echelleAnneau * (1 + k * 0.6));
     }
 
-    // Anneaux des côtés : montent avec la page (parallaxe) et tournent selon la vitesse du défilement
+    // Cadres des côtés : montent avec la page (parallaxe), tournent doucement
     cotes.forEach((c) => {
       const h = demiHauteur(c.z);
-      c.y += dy * ((2 * h) / window.innerHeight) * 0.75;
-      if (c.y > h + 4) c.y -= 2 * h + 8 + nbCotes * 3;
-      if (c.y < -h - 4 - nbCotes * 3) c.y += 2 * h + 8;
+      c.y += dy * ((2 * h) / window.innerHeight) * 0.7;
+      const boucleH = 2 * h + 10;
+      if (c.y > h + 5) c.y -= boucleH;
+      if (c.y < -h - 5) c.y += boucleH;
       c.mesh.position.set(c.x, c.y, c.z);
-      c.mesh.rotation.set(Math.sin(temps * 0.4 + c.x) * 0.5, temps * c.vr + sy * 0.004, temps * 0.1);
+      c.mesh.rotation.set(Math.sin(temps * 0.3 + c.x) * 0.35, temps * c.vr + sy * 0.0025, 0.08 * Math.sin(temps * 0.2));
       c.mesh.scale.setScalar(c.s);
-      c.mesh.visible = p > 0.3 || c.y < 0;
+      c.mesh.visible = !hero || p > 0.35;
+      fondre(c.mat.color, c.mesh.position, OR);
     });
 
     items.forEach((it, i) => {
-      it.r.addScaledVector(it.v, dt * (1 + Math.min(Math.abs(dy) * 0.08, 4)));
-      // Avance vers nous (et plus vite pendant la traversée de l'accueil)
-      it.p.z += dt * 1.2 + dp * 30;
-      if (it.p.z > it.zMax) it.p.z -= it.zMax + 34;
-      if (it.p.z < -34) it.p.z += it.zMax + 34;
-      // Parallaxe : les formes proches bougent plus vite que les lointaines
+      it.r.addScaledVector(it.v, dt * (1 + Math.min(Math.abs(dy) * 0.05, 3)));
       const h = demiHauteur(it.p.z);
-      it.p.y += dy * ((2 * h) / window.innerHeight) * 0.55;
+      it.p.y += dy * ((2 * h) / window.innerHeight) * 0.5;
       if (it.p.y > h + 1.5) it.p.y -= 2 * h + 3;
       if (it.p.y < -h - 1.5) it.p.y += 2 * h + 3;
-      o.position.set(it.p.x, it.p.y + Math.sin(temps * 0.6 + it.flotte) * 0.25, it.p.z);
+      o.position.set(it.p.x, it.p.y + Math.sin(temps * 0.5 + it.flotte) * 0.2, it.p.z);
       o.rotation.set(it.r.x, it.r.y, it.r.z);
       o.updateMatrix();
       o.matrix.decompose(o.position, q, echelle);
       m.compose(o.position, q, echelle.setScalar(it.s));
       champ.setMatrixAt(i, m);
+      fondre(teinte, o.position, OR);
+      champ.setColorAt(i, teinte);
     });
     champ.instanceMatrix.needsUpdate = true;
+    if (champ.instanceColor) champ.instanceColor.needsUpdate = true;
+
+    // Peindre les fonds des sections, puis la scène par-dessus
+    const H = window.innerHeight;
+    renderer.setScissorTest(false);
+    renderer.setClearColor(fondPage, 1);
+    renderer.clear();
+    renderer.setScissorTest(true);
+    rects.forEach((r) => {
+      const haut = Math.max(0, r.haut);
+      const bas = Math.min(H, r.bas);
+      renderer.setScissor(r.gauche, H - bas, r.droite - r.gauche, bas - haut);
+      renderer.setClearColor(r.c, 1);
+      renderer.clear(true, false, false);
+    });
+    renderer.setScissorTest(false);
+    renderer.clearDepth();
     renderer.render(scene, camera);
+
+    if (premier) {
+      premier = false;
+      canvas.classList.add('est-pret');
+      document.documentElement.classList.add('scene-3d');
+    }
   };
-  lireFond();
-  brouillard.color.copy(couleurFond);
   requestAnimationFrame(boucle);
-  canvas.classList.add('est-pret');
 }

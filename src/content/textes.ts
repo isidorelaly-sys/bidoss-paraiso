@@ -134,6 +134,15 @@ export const realisations = {
       video: 'dixtri-le-fil-dici.mp4',
     },
     {
+      titre: 'IUFIP : « Expert »',
+      secteur: 'Université privée, Parakou',
+      travail: 'Vidéo motion design',
+      image: 'iufip-expert.jpg',
+      alt: 'Image de la vidéo IUFIP : étudiants en uniforme en salle informatique',
+      lien: '',
+      video: 'iufip-expert.mp4',
+    },
+    {
       titre: 'Portfolio d’Isidore Laly',
       secteur: 'Chef de projet marketing digital',
       travail: 'Site web',

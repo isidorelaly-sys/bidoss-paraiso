@@ -251,17 +251,22 @@ html.curseur-actif .curseur.est-sur-lien {
   display: inline-block;
 }
 
-/* Scène 3D globale : derrière le contenu, devant les fonds de section */
+/* Scène 3D globale : tout au fond. Elle peint elle-même les couleurs des sections,
+   qui deviennent alors transparentes : le texte reste toujours au premier plan. */
 .scene-globale {
   position: fixed;
   inset: 0;
-  z-index: 0;
+  z-index: -1;
   width: 100%;
   height: 100%;
   pointer-events: none;
-  opacity: 0;
-  transition: opacity 0.9s cubic-bezier(0.215, 0.61, 0.355, 1);
+  visibility: hidden;
 }
 .scene-globale.est-pret {
-  opacity: 1;
+  visibility: visible;
+}
+html.scene-3d body,
+html.scene-3d main,
+html.scene-3d :is(.fond-ivoire, .fond-nuit, .fond-petrole) {
+  background-color: transparent !important;
 }
