@@ -27,7 +27,7 @@ export const peut3d = (): boolean => {
   if (reduit()) return false;
   const nav = navigator as Navigator & { deviceMemory?: number; connection?: { saveData?: boolean } };
   if (nav.connection?.saveData) return false;
-  if ((nav.deviceMemory ?? 4) < 2) return false;
+  if ((nav.deviceMemory ?? 4) < 1) return false;
   try {
     const c = document.createElement('canvas');
     return !!(c.getContext('webgl2') || c.getContext('webgl'));

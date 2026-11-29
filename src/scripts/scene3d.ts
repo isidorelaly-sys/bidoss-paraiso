@@ -11,6 +11,7 @@ import {
   DirectionalLight,
   ExtrudeGeometry,
   Fog,
+  HemisphereLight,
   InstancedMesh,
   MathUtils,
   Matrix4,
@@ -19,7 +20,6 @@ import {
   Object3D,
   Path,
   PerspectiveCamera,
-  PMREMGenerator,
   Quaternion,
   Scene,
   Shape,
@@ -27,7 +27,6 @@ import {
   Vector3,
   WebGLRenderer,
 } from 'three';
-import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { estMobile, scene3d as etat } from './motion';
 
 const PETROLE = 0x075560;
@@ -62,18 +61,20 @@ export function demarrerScene3d(canvas: HTMLCanvasElement, hero: HTMLElement, lo
 
   const scene = new Scene();
   scene.fog = new Fog(new Color(PETROLE), 10, 42);
-  const pmrem = new PMREMGenerator(renderer);
-  scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
-  pmrem.dispose();
-  const soleil = new DirectionalLight(0xfff1cc, 2.2);
+  // Éclairage léger (sans carte d'environnement, coûteuse sur mobile) : ciel chaud + soleil + contre-jour
+  scene.add(new HemisphereLight(0xfff4d6, 0x04343c, 1.6));
+  const soleil = new DirectionalLight(0xfff1cc, 3.2);
   soleil.position.set(6, 8, 10);
   scene.add(soleil);
+  const contre = new DirectionalLight(0x9fe3e8, 1.4);
+  contre.position.set(-8, -4, -6);
+  scene.add(contre);
 
   const camera = new PerspectiveCamera(mobile ? 62 : 48, 1, 0.1, 80);
   camera.position.set(0, 0, 14);
 
-  const or = new MeshStandardMaterial({ color: OR, metalness: 0.95, roughness: 0.28 });
-  const orMat = new MeshStandardMaterial({ color: OR, metalness: 0.7, roughness: 0.55 });
+  const or = new MeshStandardMaterial({ color: OR, metalness: 0.55, roughness: 0.3 });
+  const orMat = new MeshStandardMaterial({ color: OR, metalness: 0.45, roughness: 0.45 });
 
   /* Le grand anneau hexagonal (cadre lumineux derrière le logo) */
   const anneau = new Mesh(
@@ -84,22 +85,26 @@ export function demarrerScene3d(canvas: HTMLCanvasElement, hero: HTMLElement, lo
   scene.add(anneau);
 
   /* Le champ d'hexagones pleins (instanciés : un seul appel de dessin) */
-  const N = mobile ? 26 : 60;
+  const N = mobile ? 42 : 70;
   const prisme = new ExtrudeGeometry(formeHex(0.5), { depth: 0.22, bevelEnabled: true, bevelThickness: 0.05, bevelSize: 0.04, bevelSegments: 1 });
   prisme.center();
   const champ = new InstancedMesh(prisme, orMat, N);
   scene.add(champ);
   const items = Array.from({ length: N }, () => ({
-    p: new Vector3(MathUtils.randFloatSpread(mobile ? 14 : 26), MathUtils.randFloatSpread(mobile ? 22 : 15), MathUtils.randFloat(-34, 6)),
+    p: new Vector3(MathUtils.randFloatSpread(mobile ? 13 : 26), MathUtils.randFloatSpread(mobile ? 22 : 15), MathUtils.randFloat(-34, 6)),
+    zMax: 7,
     r: new Vector3(Math.random() * 6, Math.random() * 6, Math.random() * 6),
     v: new Vector3(MathUtils.randFloatSpread(0.6), MathUtils.randFloatSpread(0.6), MathUtils.randFloatSpread(0.3)),
-    s: MathUtils.randFloat(0.45, 1.25),
+    s: MathUtils.randFloat(mobile ? 0.6 : 0.45, mobile ? 1.5 : 1.25),
     flotte: Math.random() * Math.PI * 2,
   }));
   // Devant le texte : seulement sur les bords, jamais par-dessus les mots
   items.forEach((it) => {
     const bord = mobile ? 5.5 : 10;
-    if (it.p.z > -1.5 && Math.abs(it.p.x) < bord) it.p.z = MathUtils.randFloat(-30, -3);
+    if (Math.abs(it.p.x) < bord) {
+      it.zMax = mobile ? -12 : -4;
+      if (it.p.z > it.zMax) it.p.z = MathUtils.randFloat(-30, it.zMax);
+    }
   });
 
   const m = new Matrix4();
@@ -139,6 +144,8 @@ export function demarrerScene3d(canvas: HTMLCanvasElement, hero: HTMLElement, lo
   };
   redimensionner();
   window.addEventListener('resize', redimensionner, { passive: true });
+  // L'intro du logo bouge encore : on recale l'anneau une fois qu'elle est finie
+  [1200, 2800].forEach((d) => window.setTimeout(() => window.scrollY < 10 && placerAnneau(), d));
 
   /* Souris (ordinateur) ou inclinaison du téléphone : la caméra suit doucement */
   const cible = { x: 0, y: 0 };
@@ -176,13 +183,16 @@ export function demarrerScene3d(canvas: HTMLCanvasElement, hero: HTMLElement, lo
     // Pendant la traversée, l'anneau vient se placer face à la caméra : on passe à travers
     const k = MathUtils.smoothstep(p, 0, 0.45);
     anneau.position.set(ancre.x * (1 - k), ancre.y * (1 - k), ancre.z - k * 2);
-    anneau.rotation.y = Math.sin(temps * 0.35) * 0.5 * (1 - k);
-    anneau.rotation.x = Math.cos(temps * 0.27) * 0.18 * (1 - k);
+    anneau.rotation.y = temps * 0.9 * (1 - k);
+    anneau.rotation.x = Math.sin(temps * 0.5) * 0.25 * (1 - k);
     anneau.scale.setScalar(echelleAnneau * (1 + k * 1.6));
     anneau.rotation.z = temps * 0.05;
 
     items.forEach((it, i) => {
       it.r.addScaledVector(it.v, dt);
+      // Le champ coule doucement vers nous : on sent la profondeur en continu
+      it.p.z += dt * 1.6;
+      if (it.p.z > it.zMax) it.p.z = -34;
       o.position.set(it.p.x, it.p.y + Math.sin(temps * 0.6 + it.flotte) * 0.25, it.p.z);
       o.rotation.set(it.r.x, it.r.y, it.r.z);
       o.updateMatrix();

@@ -55,7 +55,9 @@ if (toile3d && heroEl && peut3d()) {
   (['pointermove', 'touchstart', 'scroll', 'keydown'] as const).forEach((e) =>
     window.addEventListener(e, lancer, { passive: true, once: true }),
   );
-  window.setTimeout(() => quandLibre(lancer, 1000), 2500);
+  // Dès que la page est affichée : la 3D doit se voir à l'arrivée
+  if (document.readyState === 'complete') window.setTimeout(() => quandLibre(lancer, 600), 900);
+  else window.addEventListener('load', () => window.setTimeout(() => quandLibre(lancer, 600), 900), { once: true });
 }
 
 /* ---------- 3. En-tête et compteur de progression (un seul écouteur, rAF) ---------- */

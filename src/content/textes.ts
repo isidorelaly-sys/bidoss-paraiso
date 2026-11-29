@@ -33,6 +33,7 @@ export const menu = [
   { libelle: 'Réalisations', ancre: '#realisations' },
   { libelle: 'Pourquoi nous', ancre: '#pourquoi' },
   { libelle: 'FAQ', ancre: '#faq' },
+  { libelle: 'Contact', ancre: '#contact' },
 ] as const;
 
 export const hero = {
@@ -198,6 +199,15 @@ export const faq = {
   ],
   autreQuestion: 'Une autre question ?',
   autreBouton: 'Posez-la sur WhatsApp',
+} as const;
+
+export const contacts = {
+  titre: 'Nos contacts',
+  whatsapp: 'WhatsApp',
+  appel: 'Appeler',
+  email: 'E-mail',
+  facebook: 'Facebook',
+  facebookNom: 'BIDOSS PARAISO',
 } as const;
 
 export const ctaFinal = {

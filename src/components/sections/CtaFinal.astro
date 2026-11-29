@@ -1,10 +1,11 @@
 ---
 import Logo from '../ui/Logo.astro';
 import Bouton from '../ui/Bouton.astro';
-import { contact, ctaFinal } from '../../content/textes';
+import Icone from '../ui/Icone.astro';
+import { contact, contacts, ctaFinal } from '../../content/textes';
 ---
 
-<section class="cta fond-nuit fond-sombre motif-hex" aria-labelledby="cta-titre" data-cta>
+<section id="contact" class="cta fond-nuit fond-sombre motif-hex" aria-labelledby="cta-titre" data-cta>
   <svg class="cta__reseau" viewBox="0 0 1200 600" preserveAspectRatio="xMidYMid slice" aria-hidden="true" focusable="false">
     <g class="cta__liens" stroke="#D9B24A" stroke-width="1.5" stroke-linecap="round">
       <path d="M120 120 600 300M180 500 600 300M1080 110 600 300M1040 520 600 300M380 60 600 300M820 560 600 300M40 330 600 300M1160 340 600 300" pathLength="1" />
@@ -19,11 +20,101 @@ import { contact, ctaFinal } from '../../content/textes';
     <h2 id="cta-titre" class="titre-2 text-or">{ctaFinal.titre}</h2>
     <p class="text-lg">{ctaFinal.texte}</p>
     <Bouton href={contact.whatsapp} icone="whatsapp" taille="grand" externe>{ctaFinal.bouton}</Bouton>
-    <a class="cta__tel lien-souligne" href={`tel:${contact.telephoneInternational}`}>{contact.telephoneAffiche}</a>
+  </div>
+
+  <div class="conteneur">
+    <h3 class="contacts__titre">{contacts.titre}</h3>
+    <ul class="contacts">
+      <li>
+        <a class="contact-carte" href={contact.whatsapp} target="_blank" rel="noopener">
+          <span class="contact-carte__icone"><Icone nom="whatsapp" taille={26} /></span>
+          <span class="contact-carte__type">{contacts.whatsapp}</span>
+          <span class="contact-carte__valeur">{contact.telephoneAffiche}</span>
+        </a>
+      </li>
+      <li>
+        <a class="contact-carte" href={`tel:${contact.telephoneInternational}`}>
+          <span class="contact-carte__icone"><Icone nom="telephone" taille={26} /></span>
+          <span class="contact-carte__type">{contacts.appel}</span>
+          <span class="contact-carte__valeur">{contact.telephoneAffiche}</span>
+        </a>
+      </li>
+      <li>
+        <a class="contact-carte" href={`mailto:${contact.email}`}>
+          <span class="contact-carte__icone"><Icone nom="email" taille={26} /></span>
+          <span class="contact-carte__type">{contacts.email}</span>
+          <span class="contact-carte__valeur">{contact.email}</span>
+        </a>
+      </li>
+      <li>
+        <a class="contact-carte" href={contact.pageOfficielle} target="_blank" rel="noopener">
+          <span class="contact-carte__icone"><Icone nom="facebook" taille={26} /></span>
+          <span class="contact-carte__type">{contacts.facebook}</span>
+          <span class="contact-carte__valeur">{contacts.facebookNom}</span>
+        </a>
+      </li>
+    </ul>
   </div>
 </section>
 
 <style>
+  .contacts__titre {
+    position: relative;
+    margin-top: clamp(3.5rem, 8vw, 5rem);
+    font-size: 1.5rem;
+    color: var(--or);
+  }
+  .contacts {
+    position: relative;
+    display: grid;
+    gap: 1rem;
+    margin-top: 1.5rem;
+    text-align: left;
+  }
+  @media (min-width: 640px) {
+    .contacts { grid-template-columns: repeat(2, 1fr); }
+  }
+  @media (min-width: 1100px) {
+    .contacts { grid-template-columns: repeat(4, 1fr); }
+  }
+  .contact-carte {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    grid-template-rows: auto auto;
+    column-gap: 1rem;
+    align-items: center;
+    min-height: 88px;
+    padding: 1.1rem 1.25rem;
+    border-radius: var(--rayon);
+    border: 1px solid color-mix(in srgb, var(--or) 45%, transparent);
+    background: color-mix(in srgb, var(--petrole) 55%, var(--nuit));
+    color: var(--ivoire);
+    text-decoration: none;
+    transition: background-color 0.3s var(--ease-out-power3), border-color 0.3s var(--ease-out-power3), translate 0.3s var(--ease-out-power3);
+  }
+  .contact-carte:hover {
+    background: var(--petrole);
+    border-color: var(--or);
+    translate: 0 -3px;
+  }
+  .contact-carte__icone {
+    grid-row: span 2;
+    display: grid;
+    place-items: center;
+    width: 52px;
+    height: 60px;
+    clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%);
+    background: var(--or);
+    color: var(--nuit);
+  }
+  .contact-carte__type {
+    font: 600 0.8125rem/1.2 var(--font-texte);
+    color: var(--or-pale);
+  }
+  .contact-carte__valeur {
+    font: 600 1.0625rem/1.3 var(--font-titre);
+    overflow-wrap: anywhere;
+  }
   .cta {
     position: relative;
     overflow: hidden;
