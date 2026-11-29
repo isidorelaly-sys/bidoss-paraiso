@@ -118,6 +118,9 @@
 
 @layer components {
   .conteneur {
+    /* Le contenu passe au-dessus de la scène 3D (fixe, en z-index 0) */
+    position: relative;
+    z-index: 1;
     width: 100%;
     max-width: var(--largeur);
     margin-inline: auto;
@@ -161,13 +164,11 @@
   /* Motif d'hexagones fins dorés (10–15 %) — image SVG légère en CSS */
   .motif-hex {
     position: relative;
-    isolation: isolate;
   }
   .motif-hex::before {
     content: "";
     position: absolute;
     inset: 0;
-    z-index: -1;
     pointer-events: none;
     opacity: var(--motif-opacite);
     background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='56' height='97' viewBox='0 0 56 97'%3E%3Cpath d='M28 0 56 16.17V48.5L28 64.67 0 48.5V16.17ZM28 64.67V97' fill='none' stroke='%23D9B24A' stroke-width='1'/%3E%3C/svg%3E");
@@ -248,4 +249,19 @@ html.curseur-actif .curseur.est-sur-lien {
 }
 .cascade__in {
   display: inline-block;
+}
+
+/* Scène 3D globale : derrière le contenu, devant les fonds de section */
+.scene-globale {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.9s cubic-bezier(0.215, 0.61, 0.355, 1);
+}
+.scene-globale.est-pret {
+  opacity: 1;
 }

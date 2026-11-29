@@ -51,7 +51,7 @@ const formeHex = (r: number, trou = 0): Shape => {
   return s;
 };
 
-export function demarrerScene3d(canvas: HTMLCanvasElement, hero: HTMLElement, logo: Element | null): void {
+export function demarrerScene3d(canvas: HTMLCanvasElement, hero: HTMLElement | null, logo: Element | null): void {
   const mobile = estMobile();
   const renderer = new WebGLRenderer({ canvas, antialias: !mobile, alpha: true, powerPreference: 'high-performance' });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, mobile ? 1.25 : 1.5));
@@ -60,7 +60,7 @@ export function demarrerScene3d(canvas: HTMLCanvasElement, hero: HTMLElement, lo
   renderer.toneMappingExposure = 1.15;
 
   const scene = new Scene();
-  scene.fog = new Fog(new Color(PETROLE), 10, 42);
+  scene.fog = new Fog(new Color(PETROLE), 8, 40);
   // Éclairage léger (sans carte d'environnement, coûteuse sur mobile) : ciel chaud + soleil + contre-jour
   scene.add(new HemisphereLight(0xfff4d6, 0x04343c, 1.6));
   const soleil = new DirectionalLight(0xfff1cc, 3.2);
@@ -102,49 +102,66 @@ export function demarrerScene3d(canvas: HTMLCanvasElement, hero: HTMLElement, lo
   items.forEach((it) => {
     const bord = mobile ? 5.5 : 10;
     if (Math.abs(it.p.x) < bord) {
-      it.zMax = mobile ? -12 : -4;
+      it.zMax = mobile ? -12 : -8;
       if (it.p.z > it.zMax) it.p.z = MathUtils.randFloat(-30, it.zMax);
     }
+  });
+
+  /* Anneaux secondaires : ils traversent tout le site au fil du défilement, sur les côtés */
+  const nbCotes = mobile ? 2 : 3;
+  const cotes = Array.from({ length: nbCotes }, (_, i) => {
+    const mesh = new Mesh(anneau.geometry, or);
+    scene.add(mesh);
+    return {
+      mesh,
+      x: (i % 2 ? 1 : -1) * (mobile ? 4.2 : 9.5),
+      y: -9 - i * 9,
+      z: MathUtils.randFloat(-6, -1),
+      s: MathUtils.randFloat(mobile ? 0.28 : 0.32, mobile ? 0.4 : 0.5),
+      vr: MathUtils.randFloat(0.4, 0.8) * (i % 2 ? -1 : 1),
+    };
   });
 
   const m = new Matrix4();
   const q = new Quaternion();
   const o = new Object3D();
   const echelle = new Vector3();
+  const CAM_Z = 14;
 
-  /* Position de l'anneau : derrière le logo, calculée depuis l'écran */
+  /* Position de l'anneau principal : derrière le symbole du logo (accueil seulement) */
   const ancre = new Vector3();
   let echelleAnneau = 1;
+  anneau.visible = !!hero;
   const placerAnneau = (): void => {
-    const rc = hero.getBoundingClientRect();
+    if (!hero) return;
     const rl = logo?.getBoundingClientRect();
     if (!rl || !rl.width) {
       ancre.set(0, 1.5, 0);
       return;
     }
-    const nx = ((rl.left + rl.width / 2 - rc.left) / rc.width) * 2 - 1;
-    const ny = -(((rl.top + rl.height * 0.25 - rc.top) / rc.height) * 2 - 1);
+    const sy = window.scrollY;
+    const nx = ((rl.left + rl.width / 2) / window.innerWidth) * 2 - 1;
+    const ny = -(((rl.top + sy + rl.height * 0.25) / window.innerHeight) * 2 - 1);
     const v = new Vector3(nx, ny, 0.5).unproject(camera).sub(camera.position).normalize();
-    const d = -camera.position.z / v.z;
-    ancre.copy(camera.position).addScaledVector(v, d);
-    const hauteurMonde = 2 * Math.tan(MathUtils.degToRad(camera.fov / 2)) * camera.position.z;
-    echelleAnneau = (Math.max(0.35, ((rl.height * 0.6) / rc.height) * hauteurMonde / 6.8));
-    anneau.scale.setScalar(echelleAnneau);
+    ancre.copy(camera.position).addScaledVector(v, -camera.position.z / v.z);
+    const hauteurMonde = 2 * Math.tan(MathUtils.degToRad(camera.fov / 2)) * CAM_Z;
+    echelleAnneau = Math.max(0.35, ((rl.height * 0.6) / window.innerHeight) * hauteurMonde / 6.8);
   };
 
+  /* Demi-hauteur visible (en unités 3D) à une profondeur z */
+  const demiHauteur = (z: number): number => Math.tan(MathUtils.degToRad(camera.fov / 2)) * (CAM_Z - z);
+
   const redimensionner = (): void => {
-    const l = hero.clientWidth;
-    const h = hero.clientHeight;
-    renderer.setSize(l, h, false);
-    camera.aspect = l / h;
+    renderer.setSize(window.innerWidth, window.innerHeight, false);
+    camera.aspect = window.innerWidth / window.innerHeight;
     camera.updateProjectionMatrix();
-    camera.position.set(0, 0, 14);
+    camera.position.set(0, 0, CAM_Z);
+    camera.lookAt(0, 0, 0);
     camera.updateMatrixWorld();
     placerAnneau();
   };
   redimensionner();
   window.addEventListener('resize', redimensionner, { passive: true });
-  // L'intro du logo bouge encore : on recale l'anneau une fois qu'elle est finie
   [1200, 2800].forEach((d) => window.setTimeout(() => window.scrollY < 10 && placerAnneau(), d));
 
   /* Souris (ordinateur) ou inclinaison du téléphone : la caméra suit doucement */
@@ -159,40 +176,81 @@ export function demarrerScene3d(canvas: HTMLCanvasElement, hero: HTMLElement, lo
     cible.y = MathUtils.clamp((e.beta - 45) / 30, -1, 1);
   }, { passive: true });
 
-  let visible = true;
-  new IntersectionObserver(([e]) => (visible = !!e?.isIntersecting)).observe(hero);
-  document.addEventListener('visibilitychange', () => (visible = !document.hidden && visible));
+  /* Le brouillard prend la couleur de la section affichée : les formes lointaines s'y fondent */
+  const couleurFond = new Color(PETROLE);
+  const lireFond = (): void => {
+    let el = document.elementFromPoint(window.innerWidth / 2, window.innerHeight / 2) as HTMLElement | null;
+    while (el && el !== document.body) {
+      const c = getComputedStyle(el).backgroundColor;
+      if (c && c !== 'transparent' && !c.startsWith('rgba(0, 0, 0, 0)')) {
+        couleurFond.setStyle(c);
+        return;
+      }
+      el = el.parentElement;
+    }
+  };
+  const brouillard = scene.fog as Fog;
 
   let t0 = performance.now();
   let temps = 0;
+  let image = 0;
+  let pPrec = 0;
+  let scrollPrec = window.scrollY;
   const boucle = (now: number): void => {
     requestAnimationFrame(boucle);
     const dt = Math.min((now - t0) / 1000, 0.05);
     t0 = now;
-    if (!visible || document.hidden) return;
+    if (document.hidden) return;
     temps += dt;
-    const p = etat.progression; // 0 → 1 pendant la traversée
+    image++;
+    const p = hero ? etat.progression : 1; // 0 → 1 pendant la traversée de l'accueil
+    const dp = p - pPrec;
+    pPrec = p;
+    const sy = window.scrollY;
+    const dy = sy - scrollPrec;
+    scrollPrec = sy;
+    if (image % 12 === 0) lireFond();
+    brouillard.color.lerp(couleurFond, 0.08);
 
-    // Caméra : avance dans le champ + suit le pointeur
+    // Caméra : suit le pointeur ou l'inclinaison
     camera.position.x += (cible.x * 1.4 - camera.position.x) * 0.04;
     camera.position.y += (-cible.y * 0.9 - camera.position.y) * 0.04;
-    camera.position.z = 14 - p * 30;
-    camera.lookAt(camera.position.x * 0.3, camera.position.y * 0.3, camera.position.z - 14);
+    camera.lookAt(camera.position.x * 0.3, camera.position.y * 0.3, 0);
 
-    // Anneau : rotation lente, s'ouvre et accélère pendant la traversée
-    // Pendant la traversée, l'anneau vient se placer face à la caméra : on passe à travers
-    const k = MathUtils.smoothstep(p, 0, 0.45);
-    anneau.position.set(ancre.x * (1 - k), ancre.y * (1 - k), ancre.z - k * 2);
-    anneau.rotation.y = temps * 0.9 * (1 - k);
-    anneau.rotation.x = Math.sin(temps * 0.5) * 0.25 * (1 - k);
-    anneau.scale.setScalar(echelleAnneau * (1 + k * 1.6));
-    anneau.rotation.z = temps * 0.05;
+    // Anneau principal : tourne autour du logo, puis vient vers nous et on passe à travers
+    if (hero) {
+      const k = MathUtils.smoothstep(p, 0, 0.6);
+      anneau.visible = p < 0.98;
+      anneau.position.set(ancre.x * (1 - k), ancre.y * (1 - k), ancre.z + k * 15);
+      anneau.rotation.y = temps * 0.9 * (1 - k);
+      anneau.rotation.x = Math.sin(temps * 0.5) * 0.25 * (1 - k);
+      anneau.rotation.z = temps * 0.05;
+      anneau.scale.setScalar(echelleAnneau * (1 + k * 0.6));
+    }
+
+    // Anneaux des côtés : montent avec la page (parallaxe) et tournent selon la vitesse du défilement
+    cotes.forEach((c) => {
+      const h = demiHauteur(c.z);
+      c.y += dy * ((2 * h) / window.innerHeight) * 0.75;
+      if (c.y > h + 4) c.y -= 2 * h + 8 + nbCotes * 3;
+      if (c.y < -h - 4 - nbCotes * 3) c.y += 2 * h + 8;
+      c.mesh.position.set(c.x, c.y, c.z);
+      c.mesh.rotation.set(Math.sin(temps * 0.4 + c.x) * 0.5, temps * c.vr + sy * 0.004, temps * 0.1);
+      c.mesh.scale.setScalar(c.s);
+      c.mesh.visible = p > 0.3 || c.y < 0;
+    });
 
     items.forEach((it, i) => {
-      it.r.addScaledVector(it.v, dt);
-      // Le champ coule doucement vers nous : on sent la profondeur en continu
-      it.p.z += dt * 1.6;
-      if (it.p.z > it.zMax) it.p.z = -34;
+      it.r.addScaledVector(it.v, dt * (1 + Math.min(Math.abs(dy) * 0.08, 4)));
+      // Avance vers nous (et plus vite pendant la traversée de l'accueil)
+      it.p.z += dt * 1.2 + dp * 30;
+      if (it.p.z > it.zMax) it.p.z -= it.zMax + 34;
+      if (it.p.z < -34) it.p.z += it.zMax + 34;
+      // Parallaxe : les formes proches bougent plus vite que les lointaines
+      const h = demiHauteur(it.p.z);
+      it.p.y += dy * ((2 * h) / window.innerHeight) * 0.55;
+      if (it.p.y > h + 1.5) it.p.y -= 2 * h + 3;
+      if (it.p.y < -h - 1.5) it.p.y += 2 * h + 3;
       o.position.set(it.p.x, it.p.y + Math.sin(temps * 0.6 + it.flotte) * 0.25, it.p.z);
       o.rotation.set(it.r.x, it.r.y, it.r.z);
       o.updateMatrix();
@@ -203,6 +261,8 @@ export function demarrerScene3d(canvas: HTMLCanvasElement, hero: HTMLElement, lo
     champ.instanceMatrix.needsUpdate = true;
     renderer.render(scene, camera);
   };
+  lireFond();
+  brouillard.color.copy(couleurFond);
   requestAnimationFrame(boucle);
   canvas.classList.add('est-pret');
 }

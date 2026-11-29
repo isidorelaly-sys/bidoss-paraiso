@@ -143,6 +143,47 @@ function servicesRelief(): void {
   });
 }
 
+/* Entrées 3D partout : questions, valeurs, étapes, contacts basculent depuis la profondeur. */
+function entrees3d(): void {
+  const groupes: [string, gsap.TweenVars][] = [
+    ['.question', { rotationX: -75, transformOrigin: '50% 0%', z: -120 }],
+    ['[data-valeur]', { rotationY: 80, transformOrigin: '0% 50%', z: -200 }],
+    ['.etape', { rotationY: -90, transformOrigin: '50% 50%', z: -160 }],
+    ['.contact-carte', { rotationX: 70, rotationZ: -6, transformOrigin: '50% 100%', z: -220 }],
+    ['.faq__autre', { rotationX: 60, transformOrigin: '50% 100%', z: -150 }],
+  ];
+  groupes.forEach(([sel, depart]) => {
+    tous(sel).forEach((el, i) => {
+      gsap.from(el, {
+        ...depart,
+        transformPerspective: 900,
+        opacity: 0,
+        duration: 1.2,
+        delay: (i % 4) * 0.1,
+        ease: EASE.entree,
+        scrollTrigger: { trigger: el, start: 'top 92%', once: true },
+      });
+    });
+  });
+  // Relief au doigt et à la souris sur les cartes de contact
+  if (pointeurFin()) {
+    tous('.contact-carte, .client__lien').forEach((c) => {
+      gsap.set(c, { transformPerspective: 800 });
+      const rx = gsap.quickTo(c, 'rotationX', { duration: 0.5, ease: EASE.entreeDouce });
+      const ry = gsap.quickTo(c, 'rotationY', { duration: 0.5, ease: EASE.entreeDouce });
+      c.addEventListener('pointermove', (e) => {
+        const r = c.getBoundingClientRect();
+        ry(((e.clientX - r.left) / r.width - 0.5) * 12);
+        rx(-((e.clientY - r.top) / r.height - 0.5) * 12);
+      });
+      c.addEventListener('pointerleave', () => {
+        rx(0);
+        ry(0);
+      });
+    });
+  }
+}
+
 function revelations(): void {
   // Blocs d'en-tête : montée + fondu des éléments (le titre a sa propre cascade)
   tous('[data-revele]').forEach((bloc) => {
@@ -295,8 +336,7 @@ function pourquoi(): void {
   const valeurs = tous('[data-valeur]');
   if (!valeurs.length) return;
   const tl = gsap.timeline({ scrollTrigger: { trigger: '[data-valeurs]', start: 'top 80%', once: true } });
-  tl.from(valeurs, { y: 28, opacity: 0, duration: DUREE.moyenne, ease: EASE.entreeDouce, stagger: STAGGER.normal })
-    .fromTo(tous('.valeur__icone *'), { strokeDashoffset: 1 }, { strokeDashoffset: 0, duration: 0.7, ease: EASE.entreeDouce, stagger: 0.04 }, 0.15);
+  tl.fromTo(tous('.valeur__icone *'), { strokeDashoffset: 1 }, { strokeDashoffset: 0, duration: 0.7, ease: EASE.entreeDouce, stagger: 0.04 }, 0.15);
 }
 
 function ctaFinal(): void {
@@ -350,6 +390,7 @@ export function initialiser(): void {
   revelations();
   realisationsParallaxe();
   servicesRelief();
+  entrees3d();
   constat();
   services();
   demo();
