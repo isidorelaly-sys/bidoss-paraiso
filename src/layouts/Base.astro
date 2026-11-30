@@ -9,7 +9,9 @@ interface Props {
 }
 const { titre = seo.titre, description = seo.description, indexer = true } = Astro.props;
 const site = Astro.site ?? new URL('https://bidoss-paraiso.pages.dev');
-const canonique = new URL(Astro.url.pathname, site).href;
+// Adresse propre : « /index.html » → « / », « /page.html » → « /page » (comme le sitemap).
+const chemin = Astro.url.pathname.replace(/\/index\.html$/, '/').replace(/\.html$/, '');
+const canonique = new URL(chemin, site).href;
 const ogImage = new URL('/og-image.png', site).href;
 
 const jsonLd = {
