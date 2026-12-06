@@ -34,9 +34,19 @@ function titresCascade(): void {
   tous('.titre-2').forEach((titre) => {
     const mots = (titre.textContent ?? '').trim().split(/\s+/);
     titre.setAttribute('aria-label', mots.join(' '));
-    titre.innerHTML = mots
-      .map((m) => `<span class="cascade" aria-hidden="true"><span class="cascade__in">${m}</span></span>`)
-      .join(' ');
+    // Construction par le DOM (pas d'innerHTML) : aucun texte n'est interprété comme du code.
+    titre.replaceChildren();
+    mots.forEach((m, i) => {
+      const ext = document.createElement('span');
+      ext.className = 'cascade';
+      ext.setAttribute('aria-hidden', 'true');
+      const int = document.createElement('span');
+      int.className = 'cascade__in';
+      int.textContent = m;
+      ext.append(int);
+      if (i) titre.append(' ');
+      titre.append(ext);
+    });
     gsap.from(tous('.cascade__in', titre), {
       yPercent: 115,
       rotate: 5,
