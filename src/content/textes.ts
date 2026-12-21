@@ -227,6 +227,7 @@ export const ctaFinal = {
 
 export const footer = {
   mentions: 'Mentions légales',
+  confidentialite: 'Confidentialité',
   copyright: `© ${new Date().getFullYear()} BIDOSS PARAISO`,
   whatsappFlottant: 'Écrire sur WhatsApp',
 } as const;
