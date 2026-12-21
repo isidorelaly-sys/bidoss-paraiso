@@ -209,8 +209,8 @@ export class Traitement {
     } catch (e) {
       echec = raisonEchec(e);
       console.error('Erreur de l’agent :', e);
-      // Crédit Claude épuisé : le modèle gratuit de Workers AI répond à sa place.
-      if (estCreditEpuise(e) && this.d.secours) {
+      // Claude inutilisable (crédit épuisé, clé refusée) : le modèle gratuit de Workers AI répond à sa place.
+      if (claudeInutilisable(e) && this.d.secours) {
         try {
           reponse = await this.d.secours({ historique: etat.tours, entree, contexte });
           if (reponse) parSecours = true;
@@ -463,6 +463,18 @@ function alerteProspect(p: Prospect, miseAJour: boolean): string {
 export function estCreditEpuise(e: unknown): boolean {
   const { status, type } = (e ?? {}) as { status?: unknown; type?: unknown };
   return status === 402 || type === 'billing_error';
+}
+
+/** Claude ne répondra pas tant que le responsable n'agit pas : crédit épuisé, clé refusée ou sans droits. */
+export function claudeInutilisable(e: unknown): boolean {
+  const { status, type } = (e ?? {}) as { status?: unknown; type?: unknown };
+  return (
+    estCreditEpuise(e) ||
+    status === 401 ||
+    status === 403 ||
+    type === 'authentication_error' ||
+    type === 'permission_error'
+  );
 }
 
 /** Explique en clair les pannes de l'API Claude qui demandent une action du responsable. */
