@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { afterEach, describe, it } from 'node:test';
 import { executerCommande, lireReference, type Pilotage } from '../src/commandes.ts';
-import { ajouterProspect, listerProspects } from '../src/registre.ts';
+import { ajouterProspect, garderAlerte, listerProspects, viderAlertes } from '../src/registre.ts';
 import { Traitement } from '../src/traitement.ts';
 import type { EtatConversation, MessageEntrant, Prospect } from '../src/types.ts';
 import { dependancesTest, fauxClaude, fauxMeta, reponseClaude, StockageMemoire } from './aides.ts';
@@ -183,6 +183,29 @@ describe('quand un humain reprend la main', () => {
     assert.equal(await tr.recevoir(msg('w2', '#aide')), 'en_attente');
   });
 
+  it('livre les alertes gardées dès que le responsable écrit, une seule fois', async () => {
+    meta = fauxMeta();
+    let enAttente = ['Nouveau prospect : Kofi', 'Un client attend : Awa'];
+    const t = dependancesTest({
+      appelClaude: fauxClaude([]).appel,
+      recupererAlertes: async () => {
+        const r = enAttente;
+        enAttente = [];
+        return r;
+      },
+      commande: async () => 'OK',
+    });
+    const tr = new Traitement(t.d);
+    await tr.recevoir(msg('w1', 'Bonjour', { idClient: CLIENT })); // un client : rien n'est livré
+    assert.equal(t.alertes.length, 0);
+    await tr.recevoir(msg('w2', '#prospects', { idClient: '22990000000' }));
+    assert.equal(t.alertes.length, 1);
+    assert.match(t.alertes[0]!, /pendant votre absence \(2\)/);
+    assert.match(t.alertes[0]!, /Kofi[\s\S]*-----[\s\S]*Awa/);
+    await tr.recevoir(msg('w3', '#aide', { idClient: '22990000000' }));
+    assert.equal(t.alertes.length, 1, 'rien de plus à livrer');
+  });
+
   it("transfère les messages au responsable quand l'agent est désactivé", async () => {
     meta = fauxMeta();
     const t = dependancesTest({ appelClaude: fauxClaude([]).appel, actif: false });
@@ -221,6 +244,18 @@ describe('commandes du responsable', () => {
     assert.match(await executerCommande('#dire Kofi bonjour', pilotage), /invalide/);
     assert.match(await executerCommande(`#dire ${CLIENT}`, pilotage), /Message vide/);
     assert.match(await executerCommande('#nimportequoi', pilotage), /Commande inconnue/);
+  });
+});
+
+describe('alertes en attente', () => {
+  it('garde au plus 50 alertes et les rend de la plus ancienne à la plus récente', async () => {
+    const s = new StockageMemoire();
+    for (let i = 1; i <= 52; i++) await garderAlerte(s, `alerte ${i}`, i);
+    const alertes = await viderAlertes(s);
+    assert.equal(alertes.length, 50);
+    assert.equal(alertes[0], 'alerte 3');
+    assert.equal(alertes.at(-1), 'alerte 52');
+    assert.deepEqual(await viderAlertes(s), []);
   });
 });
 

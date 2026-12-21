@@ -20,6 +20,27 @@ la demande, enregistre le prospect et prévient Isidore sur son WhatsApp personn
 - **Se met en pause** pour un client dès que vous lui répondez vous-même.
 - Dit honnêtement qu'il est un assistant virtuel si on le lui demande.
 
+## Parcours retenu : budget 0 F
+
+| Choix | Pourquoi |
+|---|---|
+| Le 01 54 88 88 81 passe **entièrement sur l'API WhatsApp** (option B, voir [plus bas](#le-numéro-est-déjà-actif-sur-whatsapp)) | La coexistence avec l'application WhatsApp Business passe par un partenaire payant |
+| **Aucun modèle d'alerte** (l'étape 10 est sautée) | Meta facture chaque modèle envoyé |
+| Plan **gratuit** de Cloudflare | Il suffit pour démarrer |
+| Votre **WhatsApp personnel** (un autre numéro) reçoit les alertes et envoie les commandes | Le numéro de l'agence n'est plus dans une application |
+
+Deux habitudes rendent ce parcours fiable :
+
+1. **Écrivez au numéro de l'agence au moins une fois par jour** depuis votre WhatsApp personnel,
+   par exemple `#prospects`. Sans modèle, WhatsApp ne laisse passer les alertes que dans les
+   24 h qui suivent votre dernier message.
+2. Si une alerte est bloquée, l'agent la **garde** (jusqu'à 50) et vous la livre **dès votre
+   message suivant**, sous le titre « Alertes reçues pendant votre absence ». La page
+   `/prospects` reste aussi consultable à tout moment.
+
+Un seul poste ne peut pas être gratuit : **l'API Claude**, payée à l'usage (voir [Coûts](#coûts-estimation)).
+Avec le modèle Haiku 5.5, 1 000 réponses coûtent moins de 1 $.
+
 ## Comment ça marche
 
 ```
@@ -50,6 +71,9 @@ de l'agence :
 | `#pause 22901XXXXXXXX` | L'agent ne répond plus à ce client. Ses messages vous sont transférés. |
 | `#reprendre 22901XXXXXXXX` | L'agent répond de nouveau à ce client. |
 | `#prospects` (ou `#prospects 10`) | Les derniers prospects |
+
+Chaque message que vous envoyez ainsi rouvre pour 24 h la fenêtre des alertes, et vous livre
+celles qui ont été bloquées entre-temps.
 
 Pour un client Messenger, la référence ressemble à `m:1234567890`. Elle figure dans l'alerte.
 Quand vous répondez depuis la boîte de réception de la page Facebook, l'agent le voit et
@@ -92,16 +116,18 @@ sa propre connexion (`/login`) expire, refaites `/login` avant de continuer.
 ### 4. WhatsApp
 
 1. **WhatsApp > Configuration de l'API** : ajoutez le numéro **+229 01 54 88 88 81**.
-   Ce numéro est déjà actif sur WhatsApp : lisez d'abord
-   [« Le numéro est déjà actif sur WhatsApp »](#le-numéro-est-déjà-actif-sur-whatsapp) plus bas.
+   Ce numéro est déjà actif dans WhatsApp Business : suivez d'abord l'**option B** de
+   [« Le numéro est déjà actif sur WhatsApp »](#le-numéro-est-déjà-actif-sur-whatsapp) plus bas
+   (sauvegarde, puis suppression du compte dans l'application).
 2. Notez l'**ID du numéro de téléphone** → `WHATSAPP_PHONE_NUMBER_ID` dans `wrangler.toml`.
 3. Créez un **jeton permanent** : Paramètres Business → **Utilisateurs système** → ajoutez-en un
    (rôle administrateur) → assignez-lui l'app et le compte WhatsApp → **Générer un jeton**
    (expiration : jamais) avec les autorisations `whatsapp_business_messaging` et
    `whatsapp_business_management` → c'est `WHATSAPP_TOKEN`.
-4. Ajoutez un moyen de paiement au compte WhatsApp. Les réponses envoyées dans les 24 h qui
-   suivent le message d'un client sont gratuites. Les **modèles**, eux, sont facturés par Meta
-   à l'unité : ils servent aux alertes envoyées hors de cette fenêtre.
+4. **Paiement Meta** : les réponses envoyées dans les 24 h qui suivent le message d'un client
+   sont gratuites, et l'agent n'envoie rien d'autre sans modèle d'alerte. Si Meta réclame un
+   moyen de paiement pour finaliser le compte, l'enregistrer ne coûte rien tant qu'aucun
+   **modèle** n'est envoyé.
 
 ### 5. Messenger
 
@@ -115,7 +141,8 @@ sa propre connexion (`/login`) expire, refaites `/login` avant de continuer.
 ### 6. Clé Claude
 
 [platform.claude.com](https://platform.claude.com) → **API keys** → créez une clé →
-`ANTHROPIC_API_KEY`. Ajoutez un peu de crédit.
+`ANTHROPIC_API_KEY`. Ajoutez un petit crédit : c'est la seule dépense obligatoire. Pour la
+réduire au minimum, mettez `MODELE = "claude-haiku-5-5"` dans `wrangler.toml` (voir [Coûts](#coûts-estimation)).
 
 ### 7. Déployer sur Cloudflare
 
@@ -148,10 +175,13 @@ Wrangler affiche l'adresse du Worker, par exemple `https://bidoss-agent-ia.<comp
 Écrivez au numéro de l'agence depuis un autre téléphone. Puis, depuis votre WhatsApp personnel,
 envoyez `#aide` : cela ouvre aussi la fenêtre de 24 h pour recevoir les alertes en texte libre.
 
-### 10. Modèle d'alerte (conseillé)
+### 10. Modèle d'alerte (facultatif, payant)
 
-Sans ce modèle, une alerte n'arrive que si vous avez écrit au numéro de l'agence dans les
-dernières 24 h. **WhatsApp Manager > Modèles > Créer** : catégorie **Utilité**, nom
+**Avec un budget de 0 F, sautez cette étape** : les alertes bloquées vous attendent et arrivent
+dès votre prochain message à l'agence (voir [Parcours retenu](#parcours-retenu--budget-0-f)).
+
+Le modèle sert à recevoir les alertes même sans avoir écrit depuis 24 h, mais Meta facture chaque
+envoi. Si vous le voulez plus tard : **WhatsApp Manager > Modèles > Créer** : catégorie **Utilité**, nom
 `alerte_agent`, langue **Français**, corps « Alerte de l'agent IA : {{1}} ». Une fois le modèle
 approuvé, mettez `ALERTE_MODELE = "alerte_agent"` dans `wrangler.toml`, puis `npm run deploy`.
 
@@ -161,7 +191,7 @@ Le 01 54 88 88 81 fonctionne aujourd'hui dans une application WhatsApp sur un t�
 app Meta à vous (le parcours de ce guide), Meta **n'accepte pas** un numéro encore installé dans
 une application : son parcours « Ajouter un numéro » ne permet pas la coexistence. Trois options :
 
-| | Option A : coexistence via un partenaire | Option B : tout passer sur l'API | Option C : un autre numéro pour l'agent |
+| | Option A : coexistence via un partenaire | **Option B : tout passer sur l'API (retenue)** | Option C : un autre numéro pour l'agent |
 |---|---|---|---|
 | Le 01 54 88 88 81 sur votre téléphone | Reste dans WhatsApp Business | Disparaît du téléphone | Reste sur le téléphone, sans agent |
 | Qui répond aux clients | L'agent, et vous depuis le téléphone quand vous voulez | L'agent ; vous via les alertes et `#dire` | L'agent sur le nouveau numéro ; vous sur l'ancien |
@@ -188,11 +218,25 @@ téléphone. Désactivez aussi le **message d'accueil** et le **message d'absenc
 Business : sinon le client reçoit deux réponses et l'agent se met en pause tout seul. Au premier
 essai, vérifiez que l'agent répond encore après sa première réponse.
 
-**Option B : tout passer sur l'API.** Sauvegardez les discussions, supprimez le compte WhatsApp du
-téléphone (Paramètres > Compte > Supprimer mon compte), attendez quelques minutes, puis ajoutez le
-numéro à l'étape 4. Vous suivez ensuite les clients depuis votre **WhatsApp personnel** (un autre
-numéro, celui de `ALERTE_WHATSAPP`) : vous y recevez les alertes, les messages transférés pendant
-une pause, et vous répondez avec `#dire`.
+**Option B : tout passer sur l'API (option retenue, budget 0 F).**
+
+Ce que vous perdez pour ce numéro : l'application WhatsApp Business sur le téléphone, les
+anciennes discussions dans l'application, les statuts, le catalogue, les étiquettes, les réponses
+rapides et le message d'absence. L'agent remplace ces deux derniers.
+
+1. **Avant tout, gardez une trace des discussions** : sauvegarde (Paramètres > Discussions >
+   Sauvegarde) et, pour les clients importants, « Exporter la discussion ». Notez aussi les
+   contacts des clients en cours.
+2. Vérifiez que votre **WhatsApp personnel** est sur un **autre numéro**. C'est lui qui recevra
+   les alertes et enverra les commandes (`ALERTE_WHATSAPP`).
+3. Dans WhatsApp Business : **Paramètres > Compte > Supprimer mon compte**. Attendez quelques
+   minutes, puis ajoutez le numéro à l'étape 4 (code reçu par SMS ou appel).
+4. Ensuite, vous suivez les clients depuis votre WhatsApp personnel : alertes, messages transférés
+   pendant une pause, et réponses avec `#dire`.
+
+Ce choix est **réversible** : en retirant plus tard le numéro du compte WhatsApp de l'API, vous
+pourrez le réinstaller dans l'application, ou passer à la coexistence (option A) si le budget le
+permet.
 
 **Option C : un autre numéro.** Prenez une nouvelle ligne pour l'agent et gardez le 01 54 88 88 81
 sur le téléphone. Il faudra changer le numéro sur le site (`src/content/textes.ts`) et sur les
@@ -204,11 +248,13 @@ affiches. Vous pouvez aussi commencer par **Messenger seulement** et brancher Wh
 |---|---|
 | Cloudflare | Le plan **gratuit** suffit pour démarrer : Workers, Durable Objects et Workers AI (quota quotidien gratuit pour les vocaux). Avec beaucoup d'images ou de vocaux, la limite de calcul du plan gratuit peut être atteinte ; le plan payant coûte 5 $/mois. |
 | Claude Opus 5.5 | 4 $ par million de tokens en entrée, 20 $ en sortie. Les consignes (environ 3 000 tokens) sont mises en cache et coûtent alors beaucoup moins cher. Comptez **0,01 à 0,03 $ par réponse** (6 à 18 FCFA environ), soit **10 à 30 $ pour 1 000 réponses**. |
-| Meta | Réponses dans les 24 h gratuites. Les modèles (alertes hors 24 h) sont payants à l'unité. |
+| Claude Haiku 5.5 | 0,10 $ par million de tokens en entrée, 0,50 $ en sortie. Comptez **0,0005 à 0,001 $ par réponse**, soit **moins de 1 $ pour 1 000 réponses** (300 à 600 FCFA environ). |
+| Meta | Réponses dans les 24 h gratuites. Les modèles (alertes hors 24 h) sont payants à l'unité : le parcours à 0 F n'en utilise pas. |
 
-Pour diviser la facture Claude par 20 à 40, vous pouvez mettre `MODELE = "claude-haiku-5-5"`.
-Ce modèle est plus rapide et beaucoup moins cher, mais moins fin dans la conversation. Testez-le
-d'abord avec `MODELE=claude-haiku-5-5 npm run discuter`.
+**Budget 0 F** : Cloudflare et Meta ne coûtent rien dans ce parcours. Seule l'API Claude est payante.
+Avec `MODELE = "claude-haiku-5-5"`, la facture est divisée par 40 environ. Ce modèle est plus
+rapide et beaucoup moins cher, mais moins fin dans la conversation. Testez-le d'abord avec
+`MODELE=claude-haiku-5-5 npm run discuter`.
 
 `EFFORT = "low"` règle la profondeur de réflexion : c'est le bon réglage pour une discussion.
 Essayez `"medium"` si les réponses vous semblent trop rapides.
@@ -226,7 +272,7 @@ Essayez `"medium"` si les réponses vous semblent trop rapides.
 | `WHATSAPP_PHONE_NUMBER_ID` | wrangler.toml | ID du numéro WhatsApp de l'agence |
 | `META_APP_ID` | wrangler.toml | Reconnaît les messages Messenger envoyés par l'agent |
 | `ALERTE_WHATSAPP` | wrangler.toml | Votre WhatsApp personnel (alertes et commandes) |
-| `ALERTE_MODELE`, `ALERTE_MODELE_LANGUE` | wrangler.toml | Modèle d'alerte approuvé (voir étape 10) |
+| `ALERTE_MODELE`, `ALERTE_MODELE_LANGUE` | wrangler.toml | Modèle d’alerte approuvé, facultatif et payant (voir étape 10) |
 | `NOM_RESPONSABLE` | wrangler.toml | Prénom utilisé par l'agent (« Isidore ») |
 | `MODELE`, `EFFORT` | wrangler.toml | Modèle Claude et profondeur de réflexion |
 | `PAUSE_HEURES` | wrangler.toml | Durée de la pause quand un humain reprend (12 h) |
@@ -249,6 +295,9 @@ mentionner dans la phrase « données personnelles » des mentions légales du s
   Elle est signalée à l'agent comme « transcrite automatiquement ».
 - Hors de la fenêtre de 24 h, Meta bloque les messages libres : `#dire` échoue alors, et
   l'agent vous le dit.
+- Sans modèle d'alerte, une alerte peut attendre votre prochain message à l'agence. L'agent en
+  garde 50 au plus ; au-delà, les plus anciennes sont perdues (les prospects, eux, restent sur
+  la page `/prospects`).
 - L'historique n'est pas effacé automatiquement. Il faudra ajouter une purge si vous voulez
   une durée de conservation limitée.
 
@@ -268,7 +317,7 @@ cp .dev.vars.example .dev.vars && npm run dev   # Worker en local sur http://loc
 | `src/consignes.ts` | Consignes de l'agent, construites depuis les textes du site |
 | `src/meta.ts` | Signature des webhooks, lecture WhatsApp / Messenger, envoi, médias |
 | `src/commandes.ts` | Commandes `#dire`, `#pause`, `#reprendre`, `#prospects` |
-| `src/registre.ts`, `src/admin.ts` | Fichier des prospects et page `/prospects` |
+| `src/registre.ts`, `src/admin.ts` | Fichier des prospects, alertes en attente, page `/prospects` |
 | `src/alertes.ts` | Alertes WhatsApp, avec le modèle en secours |
 | `outils/discuter.ts` | Discussion avec l'agent dans le terminal |
 

@@ -15,7 +15,7 @@ import { executerCommande, type Pilotage } from './commandes.ts';
 import { reglages, type Env } from './config.ts';
 import { construireConsignes } from './consignes.ts';
 import { enBase64, lireWebhook, signalerLecture, signatureValide, type AccesMeta, type Fichier } from './meta.ts';
-import { ajouterProspect, listerProspects } from './registre.ts';
+import { ajouterProspect, garderAlerte, listerProspects, viderAlertes } from './registre.ts';
 import { Traitement, type Dependances } from './traitement.ts';
 import type { Canal, EchoHumain, MessageEntrant, Prospect } from './types.ts';
 
@@ -54,6 +54,12 @@ export class Registre extends DurableObject<Env> {
   }
   async lister(limite: number) {
     return listerProspects(this.ctx.storage, limite);
+  }
+  async garderAlerte(texte: string) {
+    await garderAlerte(this.ctx.storage, texte, Date.now());
+  }
+  async viderAlertes() {
+    return viderAlertes(this.ctx.storage);
   }
 }
 
@@ -105,7 +111,13 @@ function dependances(env: Env, ctx: DurableObjectState): Dependances {
     delaiRegroupementMs: r.delaiRegroupementMs,
     actif: r.actif,
     numeroResponsable: r.numeroAlerte,
-    alerter: (texte) => alerter(acces, { numero: r.numeroAlerte, modele: env.ALERTE_MODELE, langue: env.ALERTE_MODELE_LANGUE }, texte),
+    alerter: async (texte) => {
+      const envoyee = await alerter(acces, { numero: r.numeroAlerte, modele: env.ALERTE_MODELE, langue: env.ALERTE_MODELE_LANGUE }, texte);
+      // Refusée (fenêtre de 24 h fermée) : gardée et livrée au prochain message du responsable.
+      if (!envoyee && r.numeroAlerte) await registre(env).garderAlerte(texte);
+      return envoyee;
+    },
+    recupererAlertes: () => registre(env).viderAlertes(),
     enregistrerProspect: (p) => registre(env).ajouter(p),
     commande: (texte) => executerCommande(texte, pilotage),
     ...(env.AI ? { transcrire: (f: Fichier) => transcrire(env, f) } : {}),

@@ -40,3 +40,23 @@ export async function listerProspects(s: StockageListable, limite = 500): Promis
   const toutes = await s.list<FicheProspect>({ prefix: 'prospect:' });
   return [...toutes.values()].sort((a, b) => b.date - a.date).slice(0, limite);
 }
+
+// ---------------------------------------------------------------------------
+// Alertes en attente : celles que WhatsApp a refusées parce que le responsable
+// n'avait pas écrit au numéro de l'agence depuis plus de 24 h.
+// ---------------------------------------------------------------------------
+
+const ALERTES_GARDEES = 50;
+
+export async function garderAlerte(s: StockageListable, texte: string, date: number): Promise<void> {
+  await s.put(`alerte:${String(date).padStart(15, '0')}:${Math.random().toString(36).slice(2, 8)}`, texte);
+  const cles = [...(await s.list<string>({ prefix: 'alerte:' })).keys()].sort();
+  for (const cle of cles.slice(0, Math.max(0, cles.length - ALERTES_GARDEES))) await s.delete(cle);
+}
+
+/** Rend les alertes gardées, de la plus ancienne à la plus récente, et les efface. */
+export async function viderAlertes(s: StockageListable): Promise<string[]> {
+  const alertes = [...(await s.list<string>({ prefix: 'alerte:' })).entries()].sort(([a], [b]) => a.localeCompare(b));
+  for (const [cle] of alertes) await s.delete(cle);
+  return alertes.map(([, texte]) => texte);
+}

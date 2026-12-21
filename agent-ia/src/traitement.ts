@@ -39,6 +39,8 @@ export interface Dependances {
   enregistrerProspect(p: Prospect): Promise<void>;
   /** Exécute une commande du responsable (#dire, #pause…) et renvoie la réponse. */
   commande?(texte: string): Promise<string>;
+  /** Rend (et vide) les alertes qui n'ont pas pu partir, faute de fenêtre de 24 h ouverte. */
+  recupererAlertes?(): Promise<string[]>;
   /** Transcrit un message vocal (facultatif). */
   transcrire?(fichier: Fichier): Promise<string | null>;
   maintenant(): number;
@@ -71,7 +73,17 @@ export class Traitement {
     await this.d.stockage.put('vus', vus.slice(-200));
 
     const texte = m.texte?.trim() ?? '';
-    if (m.canal === 'whatsapp' && this.d.numeroResponsable && m.idClient === this.d.numeroResponsable && texte.startsWith('#') && this.d.commande) {
+    const parResponsable = m.canal === 'whatsapp' && !!this.d.numeroResponsable && m.idClient === this.d.numeroResponsable;
+
+    // Le responsable vient d'écrire : la fenêtre de 24 h est ouverte, on lui livre les alertes gardées.
+    if (parResponsable && this.d.recupererAlertes) {
+      const enAttente = await this.d.recupererAlertes();
+      if (enAttente.length) {
+        await this.d.alerter(`Alertes reçues pendant votre absence (${enAttente.length}) :\n\n${enAttente.join('\n\n-----\n\n')}`);
+      }
+    }
+
+    if (parResponsable && texte.startsWith('#') && this.d.commande) {
       const reponse = await this.d.commande(texte);
       await envoyerTexte(this.d.acces, m.canal, m.idClient, reponse).catch((e) => console.error('Réponse à la commande non envoyée :', e));
       return 'commande';

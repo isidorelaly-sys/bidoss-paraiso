@@ -18,6 +18,7 @@ export const AIDE = [
   '#reprendre 22901XXXXXXXX : l’agent répond de nouveau à ce client',
   '#prospects : les 5 derniers prospects (#prospects 10 pour 10)',
   'Pour un client Messenger, utilisez la référence m:… donnée dans l’alerte.',
+  'Écrivez au numéro de l’agence au moins une fois par jour (par exemple #prospects) : WhatsApp ne laisse passer les alertes que dans les 24 h qui suivent votre dernier message. Les alertes bloquées vous sont livrées dès votre message suivant.',
 ].join('\n');
 
 /** Lit une référence client : un numéro WhatsApp (chiffres, + accepté) ou « m:<id> » pour Messenger. */
