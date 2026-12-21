@@ -1,6 +1,6 @@
 import type { APIRoute } from 'astro';
 
-const pages = ['/', '/mentions-legales'];
+const pages = ['/', '/mentions-legales', '/confidentialite'];
 
 export const GET: APIRoute = ({ site }) => {
   const base = site ?? new URL('https://bidoss-paraiso.pages.dev');

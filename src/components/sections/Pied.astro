@@ -27,7 +27,10 @@ import { contact, footer, menu } from '../../content/textes';
   </div>
   <div class="conteneur pied__bas">
     <p>{footer.copyright}</p>
-    <a class="lien-souligne" href="/mentions-legales">{footer.mentions}</a>
+    <p class="pied__liens">
+      <a class="lien-souligne" href="/mentions-legales">{footer.mentions}</a>
+      <a class="lien-souligne" href="/confidentialite">{footer.confidentialite}</a>
+    </p>
   </div>
 </footer>
 
@@ -69,6 +72,10 @@ import { contact, footer, menu } from '../../content/textes';
   .pied__wa {
     font-weight: 600;
     color: var(--or-pale);
+  }
+  .pied__liens {
+    display: flex;
+    gap: 1.5rem;
   }
   .pied__bas {
     display: flex;
