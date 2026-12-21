@@ -15,7 +15,7 @@ import { construireConsignes } from '../src/consignes.ts';
 import type { Canal, Tour } from '../src/types.ts';
 
 const nomResponsable = process.env.NOM_RESPONSABLE || 'Isidore';
-const modele = process.env.MODELE || 'claude-opus-5-5';
+const modele = process.env.MODELE || 'claude-sonnet-5-6';
 const effort = (process.env.EFFORT || 'low') as 'low' | 'medium' | 'high';
 const canal: Canal = process.env.CANAL === 'messenger' ? 'messenger' : 'whatsapp';
 

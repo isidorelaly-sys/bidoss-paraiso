@@ -39,7 +39,8 @@ Deux habitudes rendent ce parcours fiable :
    `/prospects` reste aussi consultable à tout moment.
 
 Un seul poste ne peut pas être gratuit : **l'API Claude**, payée à l'usage (voir [Coûts](#coûts-estimation)).
-Avec le modèle Haiku 5.5, 1 000 réponses coûtent moins de 1 $.
+Le modèle réglé, **Sonnet 5.6**, coûte environ 5 à 15 $ pour 1 000 réponses ; Haiku 5.5 descend
+sous 1 $.
 
 ## Comment ça marche
 
@@ -142,7 +143,7 @@ sa propre connexion (`/login`) expire, refaites `/login` avant de continuer.
 
 [platform.claude.com](https://platform.claude.com) → **API keys** → créez une clé →
 `ANTHROPIC_API_KEY`. Ajoutez un petit crédit : c'est la seule dépense obligatoire. Pour la
-réduire au minimum, mettez `MODELE = "claude-haiku-5-5"` dans `wrangler.toml` (voir [Coûts](#coûts-estimation)).
+réduire encore, mettez `MODELE = "claude-haiku-5-5"` dans `wrangler.toml` (voir [Coûts](#coûts-estimation)).
 
 ### 7. Déployer sur Cloudflare
 
@@ -247,14 +248,21 @@ affiches. Vous pouvez aussi commencer par **Messenger seulement** et brancher Wh
 | Poste | Coût |
 |---|---|
 | Cloudflare | Le plan **gratuit** suffit pour démarrer : Workers, Durable Objects et Workers AI (quota quotidien gratuit pour les vocaux). Avec beaucoup d'images ou de vocaux, la limite de calcul du plan gratuit peut être atteinte ; le plan payant coûte 5 $/mois. |
-| Claude Opus 5.5 | 4 $ par million de tokens en entrée, 20 $ en sortie. Les consignes (environ 3 000 tokens) sont mises en cache et coûtent alors beaucoup moins cher. Comptez **0,01 à 0,03 $ par réponse** (6 à 18 FCFA environ), soit **10 à 30 $ pour 1 000 réponses**. |
+| Claude Sonnet 5.6 (**réglage par défaut**) | 2 $ par million de tokens en entrée, 10 $ en sortie. Les consignes (environ 3 000 tokens) sont mises en cache et coûtent alors beaucoup moins cher. Comptez **0,005 à 0,015 $ par réponse** (3 à 9 FCFA environ), soit **5 à 15 $ pour 1 000 réponses**. |
 | Claude Haiku 5.5 | 0,10 $ par million de tokens en entrée, 0,50 $ en sortie. Comptez **0,0005 à 0,001 $ par réponse**, soit **moins de 1 $ pour 1 000 réponses** (300 à 600 FCFA environ). |
+| Claude Opus 5.5 | 4 $ par million de tokens en entrée, 20 $ en sortie, soit le double de Sonnet : **10 à 30 $ pour 1 000 réponses**. |
 | Meta | Réponses dans les 24 h gratuites. Les modèles (alertes hors 24 h) sont payants à l'unité : le parcours à 0 F n'en utilise pas. |
 
 **Budget 0 F** : Cloudflare et Meta ne coûtent rien dans ce parcours. Seule l'API Claude est payante.
-Avec `MODELE = "claude-haiku-5-5"`, la facture est divisée par 40 environ. Ce modèle est plus
-rapide et beaucoup moins cher, mais moins fin dans la conversation. Testez-le d'abord avec
-`MODELE=claude-haiku-5-5 npm run discuter`.
+Le modèle se change avec une seule ligne, `MODELE`, dans `wrangler.toml` :
+
+- `claude-sonnet-5-6` (par défaut) : bon équilibre entre qualité de conversation et prix ;
+- `claude-haiku-5-5` : facture divisée par 20 environ par rapport à Sonnet, plus rapide, mais
+  moins fin. Il n'a pas de repli automatique en cas de refus : le client reçoit alors le message
+  d'excuse et vous êtes prévenu ;
+- `claude-opus-5-5` : le plus fin, deux fois plus cher que Sonnet.
+
+Comparez-les avant de choisir : `MODELE=claude-haiku-5-5 npm run discuter`.
 
 `EFFORT = "low"` règle la profondeur de réflexion : c'est le bon réglage pour une discussion.
 Essayez `"medium"` si les réponses vous semblent trop rapides.
@@ -327,6 +335,10 @@ Choix techniques :
   besoin ni de serveur ni de bac à sable.
 - Le modèle demandé peut refuser une réponse pour une raison de sécurité. Dans ce cas, les
   replis côté serveur (`fallbacks: "default"`) relancent la même demande sur un autre modèle.
+  Ils ne sont envoyés qu'aux modèles qui les acceptent (pas à Haiku 5.5).
+- Avec Sonnet 5.6, une réponse peut s'arrêter sur `schema_enforcement_failed` si l'appel d'outil
+  ne respecte pas le schéma. Elle est alors jetée sans exécuter ses outils, et la demande est
+  renvoyée une fois.
 - L'historique est renvoyé en texte seulement, sans les anciens blocs de réflexion : l'API
   accepte ce format, et il reste léger.
 - Le contexte du tour (date, canal, prospect déjà enregistré…) est envoyé dans un message

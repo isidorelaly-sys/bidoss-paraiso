@@ -40,7 +40,7 @@ export interface Env {
 export const SITE = 'https://bidoss-paraiso.pages.dev';
 
 export const reglages = (env: Env) => ({
-  modele: env.MODELE?.trim() || 'claude-opus-5-5',
+  modele: env.MODELE?.trim() || 'claude-sonnet-5-6',
   effort: (env.EFFORT?.trim() || 'low') as 'low' | 'medium' | 'high' | 'xhigh' | 'max',
   graph: `${(env.GRAPH_URL || 'https://graph.facebook.com').replace(/\/$/, '')}/${env.GRAPH_VERSION?.trim() || 'v24.0'}`,
   pauseHeures: nombre(env.PAUSE_HEURES, 12),

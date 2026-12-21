@@ -6,7 +6,7 @@ import { fauxClaude, reponseClaude } from './aides.ts';
 
 const base = (sur: Partial<OptionsAgent> & Pick<OptionsAgent, 'appelClaude'>): OptionsAgent => ({
   consignes: 'CONSIGNES',
-  modele: 'claude-opus-5-5',
+  modele: 'claude-sonnet-5-6',
   effort: 'low',
   nomResponsable: 'Isidore',
   historique: [],
@@ -31,11 +31,11 @@ describe("boucle de l'agent", () => {
     );
     assert.equal(r.reponse, 'Bonjour Kofi !');
     const p = claude.requetes[0]!;
-    assert.equal(p.model, 'claude-opus-5-5');
+    assert.equal(p.model, 'claude-sonnet-5-6');
     assert.deepEqual(p.betas, ['server-side-fallback-2026-07-01']);
     assert.equal(p.fallbacks, 'default');
     assert.deepEqual(p.output_config, { effort: 'low' });
-    assert.equal('thinking' in p, false, 'Opus 5.5 : pas de paramètre thinking');
+    assert.equal('thinking' in p, false, 'réflexion toujours active : pas de paramètre thinking');
     assert.deepEqual(p.system, [{ type: 'text', text: 'CONSIGNES', cache_control: { type: 'ephemeral' } }]);
     assert.ok(p.tools!.every((t: any) => t.strict === true));
     assert.equal('tool_choice' in p, false);
@@ -71,6 +71,44 @@ describe("boucle de l'agent", () => {
     assert.deepEqual(suite.slice(-2).map((m) => m.role), ['assistant', 'user']);
     assert.equal((suite.at(-1)!.content as any[])[0].type, 'tool_result');
     assert.equal((suite.at(-1)!.content as any[])[0].tool_use_id, 'toolu_1');
+  });
+
+  it("n'envoie pas de repli côté serveur à Haiku 5.5, qui n'en a pas", async () => {
+    const claude = fauxClaude([reponseClaude([{ type: 'text', text: 'Bonjour !' }])]);
+    await faireRepondre(base({ appelClaude: claude.appel, modele: 'claude-haiku-5-5' }));
+    const p = claude.requetes[0]!;
+    assert.equal(p.model, 'claude-haiku-5-5');
+    assert.equal('betas' in p, false);
+    assert.equal('fallbacks' in p, false);
+  });
+
+  it('jette une réponse hors schéma sans exécuter ses outils, puis redemande', async () => {
+    const appels: string[] = [];
+    const claude = fauxClaude([
+      reponseClaude([{ type: 'tool_use', id: 'toolu_x', name: 'enregistrer_prospect', input: { nom: 'Ko' } }], 'schema_enforcement_failed' as any),
+      reponseClaude([{ type: 'text', text: 'Bonjour, que puis-je faire pour vous ?' }]),
+    ]);
+    const r = await faireRepondre(
+      base({
+        appelClaude: claude.appel,
+        executerOutil: async (nom) => {
+          appels.push(nom);
+          return 'ok';
+        },
+      }),
+    );
+    assert.equal(r.reponse, 'Bonjour, que puis-je faire pour vous ?');
+    assert.deepEqual(appels, [], "l'outil de la réponse jetée ne doit pas tourner");
+    assert.equal(claude.requetes.length, 2);
+    assert.deepEqual(claude.requetes[1]!.messages, claude.requetes[0]!.messages, 'même demande renvoyée');
+  });
+
+  it('lève une erreur après deux réponses hors schéma', async () => {
+    const claude = fauxClaude([
+      reponseClaude([], 'schema_enforcement_failed' as any),
+      reponseClaude([], 'schema_enforcement_failed' as any),
+    ]);
+    await assert.rejects(faireRepondre(base({ appelClaude: claude.appel })), /schéma/);
   });
 
   it('signale un refus sans texte', async () => {

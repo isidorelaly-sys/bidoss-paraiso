@@ -37,7 +37,8 @@ ALERTE_WHATSAPP = ""
 ALERTE_MODELE = ""
 ALERTE_MODELE_LANGUE = "fr"
 NOM_RESPONSABLE = "Isidore"
-MODELE = "claude-opus-5-5"
+# Modèle Claude : claude-sonnet-5-6 (bon équilibre), claude-haiku-5-5 (le moins cher), claude-opus-5-5 (le plus fin)
+MODELE = "claude-sonnet-5-6"
 # low = rapide et économique (conseillé pour discuter) ; medium ou high = plus réfléchi
 EFFORT = "low"
 GRAPH_VERSION = "v24.0"

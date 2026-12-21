@@ -100,6 +100,26 @@ export interface ResultatAgent {
 const TOURS_MAX_HISTORIQUE = 40;
 const ITERATIONS_MAX = 5;
 
+/** Modèles qui acceptent les replis côté serveur (`fallbacks`). Haiku 5.5 n'en a pas. */
+const MODELES_AVEC_REPLI = new Set([
+  'claude-fable-5-2',
+  'claude-fable-5-1',
+  'claude-opus-5-6',
+  'claude-opus-5-5',
+  'claude-opus-5',
+  'claude-sonnet-5-6',
+  'claude-sonnet-5-5',
+]);
+
+export function accepteRepli(modele: string): boolean {
+  return MODELES_AVEC_REPLI.has(modele);
+}
+
+/** Sonnet 5.6 et Opus 5.6 : la sortie n'a pas respecté le schéma d'un outil. */
+function echecSchema(r: ReponseClaude): boolean {
+  return (r.stop_reason as string) === 'schema_enforcement_failed';
+}
+
 /** Fait répondre l'agent au dernier message du client. */
 export async function faireRepondre(o: OptionsAgent): Promise<ResultatAgent> {
   const contenuClient: Anthropic.Beta.BetaContentBlockParam[] = [];
@@ -124,20 +144,29 @@ export async function faireRepondre(o: OptionsAgent): Promise<ResultatAgent> {
 
   const outilsAppeles: string[] = [];
   let texteAvantOutils = '';
+  // Si le modèle refuse pour une raison de sécurité, l'API réessaie sur un autre modèle.
+  const repli: Partial<ParamsClaude> = accepteRepli(o.modele)
+    ? { betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default' }
+    : {};
 
   for (let i = 0; i < ITERATIONS_MAX; i++) {
-    const reponse = await o.appelClaude({
+    const params: ParamsClaude = {
       model: o.modele,
       max_tokens: 16000,
-      // Si le modèle refuse pour une raison de sécurité, l'API réessaie sur un autre modèle.
-      betas: ['server-side-fallback-2026-07-01'],
-      fallbacks: 'default',
+      ...repli,
       output_config: { effort: o.effort },
       cache_control: { type: 'ephemeral' },
       system: [{ type: 'text', text: o.consignes, cache_control: { type: 'ephemeral' } }],
       tools: OUTILS,
       messages,
-    });
+    };
+    let reponse = await o.appelClaude(params);
+    // Réponse hors schéma : on la jette sans exécuter ses outils, et on redemande une fois.
+    if (echecSchema(reponse)) reponse = await o.appelClaude(params);
+    if (echecSchema(reponse)) {
+      if (texteAvantOutils) return { reponse: texteAvantOutils, refus: false, outilsAppeles };
+      throw new Error("Deux réponses de Claude d'affilée ne respectaient pas le schéma des outils.");
+    }
 
     if (reponse.stop_reason === 'refusal') return { reponse: '', refus: true, outilsAppeles };
 
