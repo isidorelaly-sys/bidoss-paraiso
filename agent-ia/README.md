@@ -1,0 +1,246 @@
+# Agent IA WhatsApp + Messenger — BIDOSS PARAISO
+
+Un assistant qui répond aux clients jour et nuit sur **WhatsApp** (01 54 88 88 81) et sur la
+**page Facebook** (Messenger), au nom de BIDOSS PARAISO. Il présente les services, recueille
+la demande, enregistre le prospect et prévient Isidore sur son WhatsApp personnel.
+
+## Ce que fait l'agent
+
+- Répond en français simple et chaleureux (ou dans la langue du client), en messages courts.
+- Connaît les services, la méthode, la FAQ et les réalisations : il les lit dans
+  `src/content/textes.ts` du site. **Modifier le site met l'agent à jour** au prochain déploiement.
+- **Ne donne jamais de prix ni de délai.** Il explique que le devis est gratuit.
+- Pose une question à la fois pour connaître le nom, l'entreprise, l'activité, la ville et les besoins.
+  Il enregistre ensuite la **fiche prospect** et vous envoie une **alerte WhatsApp**.
+- Vous prévient quand un humain doit reprendre la main : demande de prix, rendez-vous,
+  réclamation, projet en cours, question sans réponse.
+- Attend 2,5 secondes pour **regrouper les messages envoyés d'affilée** et répondre une seule fois.
+- **Regarde les images** (par exemple le logo actuel du client) et lit les PDF.
+- **Transcrit les messages vocaux** avec Whisper (Workers AI de Cloudflare).
+- **Se met en pause** pour un client dès que vous lui répondez vous-même.
+- Dit honnêtement qu'il est un assistant virtuel si on le lui demande.
+
+## Comment ça marche
+
+```
+Client (WhatsApp / Messenger)
+        │
+        ▼
+Meta ──► Worker Cloudflare  /webhook   (vérifie la signature de Meta)
+            │
+            ▼
+   « Boîte » du client (Durable Object)   historique, ordre des messages, pause
+            │  2,5 s après le dernier message
+            ▼
+   Claude (API Anthropic) ──► outils : enregistrer_prospect, prevenir_responsable
+            │                                   │
+            ▼                                   ▼
+   Réponse au client                    Alerte sur votre WhatsApp + fichier des prospects
+```
+
+## Vos commandes WhatsApp
+
+Depuis **votre WhatsApp personnel** (le numéro mis dans `ALERTE_WHATSAPP`), écrivez au numéro
+de l'agence :
+
+| Commande | Effet |
+|---|---|
+| `#aide` | Liste des commandes |
+| `#dire 22901XXXXXXXX Bonjour, ici Isidore…` | Écrit au client avec le numéro de l'agence. L'agent se met en pause pour ce client et vous transfère ses réponses. |
+| `#pause 22901XXXXXXXX` | L'agent ne répond plus à ce client. Ses messages vous sont transférés. |
+| `#reprendre 22901XXXXXXXX` | L'agent répond de nouveau à ce client. |
+| `#prospects` (ou `#prospects 10`) | Les derniers prospects |
+
+Pour un client Messenger, la référence ressemble à `m:1234567890`. Elle figure dans l'alerte.
+Quand vous répondez depuis la boîte de réception de la page Facebook, l'agent le voit et
+se met en pause tout seul (12 h par défaut).
+
+**Liste des prospects** : `https://<votre-worker>.workers.dev/prospects?cle=VOTRE_ADMIN_TOKEN`.
+Le bouton « Télécharger pour Excel » donne un fichier CSV.
+
+## Mise en ligne, étape par étape
+
+Ce qu'il faut avant de commencer : le compte Cloudflare du site, un compte
+[Meta Business](https://business.facebook.com), une clé API Claude et Node.js 22.
+
+### 1. Installer
+
+```bash
+cd agent-ia
+npm install
+npm test          # 31 tests, tout doit être « ok »
+```
+
+### 2. Tester l'agent dans le terminal (facultatif, conseillé)
+
+```bash
+ant auth login    # ou : export ANTHROPIC_API_KEY=sk-ant-...
+npm run discuter
+```
+
+Discutez comme un client pour vérifier le ton et les réponses. Si Claude Code vous signale que
+sa propre connexion (`/login`) expire, refaites `/login` avant de continuer.
+
+### 3. Créer l'application Meta
+
+1. [developers.facebook.com](https://developers.facebook.com) → **Créer une app** → type
+   **Entreprise**, rattachée au portefeuille Business de BIDOSS PARAISO.
+2. Ajoutez les produits **WhatsApp** et **Messenger**.
+3. **Paramètres > Général** : notez l'**ID de l'app** (`META_APP_ID`) et la
+   **clé secrète** (`META_APP_SECRET`).
+
+### 4. WhatsApp
+
+1. **WhatsApp > Configuration de l'API** : ajoutez le numéro **+229 01 54 88 88 81**.
+   - ⚠️ Un numéro déjà actif dans l'application WhatsApp ou WhatsApp Business ne peut pas
+     être branché à l'API tel quel. Si Meta propose la **coexistence** pendant l'inscription
+     (garder WhatsApp Business sur le téléphone), choisissez-la : vous verrez toutes les
+     conversations sur votre téléphone, et l'agent se mettra en pause quand vous répondez.
+     Sinon, il faut retirer le numéro de l'application (sauvegardez les discussions avant)
+     ou utiliser un autre numéro pour l'agent.
+2. Notez l'**ID du numéro de téléphone** → `WHATSAPP_PHONE_NUMBER_ID` dans `wrangler.toml`.
+3. Créez un **jeton permanent** : Paramètres Business → **Utilisateurs système** → ajoutez-en un
+   (rôle administrateur) → assignez-lui l'app et le compte WhatsApp → **Générer un jeton**
+   (expiration : jamais) avec les autorisations `whatsapp_business_messaging` et
+   `whatsapp_business_management` → c'est `WHATSAPP_TOKEN`.
+4. Ajoutez un moyen de paiement au compte WhatsApp. Les réponses envoyées dans les 24 h qui
+   suivent le message d'un client sont gratuites. Les **modèles**, eux, sont facturés par Meta
+   à l'unité : ils servent aux alertes envoyées hors de cette fenêtre.
+
+### 5. Messenger
+
+1. **Messenger > Paramètres de l'API** : connectez la page **BIDOSS PARAISO** et générez un
+   **jeton de page** (de préférence avec l'utilisateur système, pour qu'il n'expire pas) →
+   `MESSENGER_PAGE_TOKEN`.
+2. Pour répondre au public, Meta exige l'**accès avancé** à l'autorisation `pages_messaging`
+   (examen de l'app, après vérification de l'entreprise). En attendant, l'agent ne répond
+   qu'aux administrateurs et testeurs de l'app, ce qui suffit pour les essais.
+
+### 6. Clé Claude
+
+[platform.claude.com](https://platform.claude.com) → **API keys** → créez une clé →
+`ANTHROPIC_API_KEY`. Ajoutez un peu de crédit.
+
+### 7. Déployer sur Cloudflare
+
+Remplissez la section `[vars]` de `wrangler.toml` : `WHATSAPP_PHONE_NUMBER_ID`, `META_APP_ID`
+et `ALERTE_WHATSAPP` (votre WhatsApp personnel au format `229XXXXXXXXXX`). Ensuite :
+
+```bash
+npx wrangler login
+npx wrangler secret put ANTHROPIC_API_KEY
+npx wrangler secret put META_APP_SECRET
+npx wrangler secret put META_VERIFY_TOKEN     # une longue phrase de votre choix
+npx wrangler secret put WHATSAPP_TOKEN
+npx wrangler secret put MESSENGER_PAGE_TOKEN
+npx wrangler secret put ADMIN_TOKEN           # mot de passe de la page /prospects
+npm run deploy
+```
+
+Wrangler affiche l'adresse du Worker, par exemple `https://bidoss-agent-ia.<compte>.workers.dev`.
+
+### 8. Brancher les webhooks Meta
+
+- **WhatsApp > Configuration > Webhook** : URL `https://…workers.dev/webhook`, jeton de
+  vérification = `META_VERIFY_TOKEN` → **Vérifier et enregistrer**. Abonnez-vous au champ
+  **messages** (et **smb_message_echoes** en coexistence).
+- **Messenger > Paramètres > Webhooks** : même URL, même jeton. Abonnez la page aux champs
+  **messages**, **messaging_postbacks** et **message_echoes**.
+
+### 9. Essayer
+
+Écrivez au numéro de l'agence depuis un autre téléphone. Puis, depuis votre WhatsApp personnel,
+envoyez `#aide` : cela ouvre aussi la fenêtre de 24 h pour recevoir les alertes en texte libre.
+
+### 10. Modèle d'alerte (conseillé)
+
+Sans ce modèle, une alerte n'arrive que si vous avez écrit au numéro de l'agence dans les
+dernières 24 h. **WhatsApp Manager > Modèles > Créer** : catégorie **Utilité**, nom
+`alerte_agent`, langue **Français**, corps « Alerte de l'agent IA : {{1}} ». Une fois le modèle
+approuvé, mettez `ALERTE_MODELE = "alerte_agent"` dans `wrangler.toml`, puis `npm run deploy`.
+
+## Coûts (estimation)
+
+| Poste | Coût |
+|---|---|
+| Cloudflare | Le plan **gratuit** suffit pour démarrer : Workers, Durable Objects et Workers AI (quota quotidien gratuit pour les vocaux). Avec beaucoup d'images ou de vocaux, la limite de calcul du plan gratuit peut être atteinte ; le plan payant coûte 5 $/mois. |
+| Claude Opus 5.5 | 4 $ par million de tokens en entrée, 20 $ en sortie. Les consignes (environ 3 000 tokens) sont mises en cache et coûtent alors beaucoup moins cher. Comptez **0,01 à 0,03 $ par réponse** (6 à 18 FCFA environ), soit **10 à 30 $ pour 1 000 réponses**. |
+| Meta | Réponses dans les 24 h gratuites. Les modèles (alertes hors 24 h) sont payants à l'unité. |
+
+Pour diviser la facture Claude par 20 à 40, vous pouvez mettre `MODELE = "claude-haiku-5-5"`.
+Ce modèle est plus rapide et beaucoup moins cher, mais moins fin dans la conversation. Testez-le
+d'abord avec `MODELE=claude-haiku-5-5 npm run discuter`.
+
+`EFFORT = "low"` règle la profondeur de réflexion : c'est le bon réglage pour une discussion.
+Essayez `"medium"` si les réponses vous semblent trop rapides.
+
+## Tous les réglages
+
+| Nom | Où | Rôle |
+|---|---|---|
+| `ANTHROPIC_API_KEY` | secret | Clé API Claude |
+| `META_APP_SECRET` | secret | Vérifie que les messages viennent bien de Meta |
+| `META_VERIFY_TOKEN` | secret | Phrase choisie pour valider l'adresse du webhook |
+| `WHATSAPP_TOKEN` | secret | Jeton permanent de l'utilisateur système |
+| `MESSENGER_PAGE_TOKEN` | secret | Jeton de la page Facebook |
+| `ADMIN_TOKEN` | secret | Mot de passe de la page `/prospects` |
+| `WHATSAPP_PHONE_NUMBER_ID` | wrangler.toml | ID du numéro WhatsApp de l'agence |
+| `META_APP_ID` | wrangler.toml | Reconnaît les messages Messenger envoyés par l'agent |
+| `ALERTE_WHATSAPP` | wrangler.toml | Votre WhatsApp personnel (alertes et commandes) |
+| `ALERTE_MODELE`, `ALERTE_MODELE_LANGUE` | wrangler.toml | Modèle d'alerte approuvé (voir étape 10) |
+| `NOM_RESPONSABLE` | wrangler.toml | Prénom utilisé par l'agent (« Isidore ») |
+| `MODELE`, `EFFORT` | wrangler.toml | Modèle Claude et profondeur de réflexion |
+| `PAUSE_HEURES` | wrangler.toml | Durée de la pause quand un humain reprend (12 h) |
+| `DELAI_REGROUPEMENT_MS` | wrangler.toml | Attente avant de répondre (2 500 ms) |
+| `AGENT_ACTIF` | wrangler.toml | `"non"` coupe l'agent ; les messages vous sont alors transférés |
+| `GRAPH_VERSION` | wrangler.toml | Version de l'API Meta (`v24.0`) |
+
+## Données personnelles
+
+L'historique de chaque client (ses 200 derniers messages) et les fiches prospects sont stockés
+chez Cloudflare. Les messages sont envoyés à Anthropic pour rédiger les réponses. Pensez à le
+mentionner dans la phrase « données personnelles » des mentions légales du site (point 16 de
+`CONTENU_A_FOURNIR.md`).
+
+## Limites connues
+
+- Les vidéos et les autocollants ne sont pas regardés : l'agent demande au client de décrire
+  en quelques mots.
+- La transcription des vocaux peut se tromper sur les noms propres et les langues locales.
+  Elle est signalée à l'agent comme « transcrite automatiquement ».
+- Hors de la fenêtre de 24 h, Meta bloque les messages libres : `#dire` échoue alors, et
+  l'agent vous le dit.
+- L'historique n'est pas effacé automatiquement. Il faudra ajouter une purge si vous voulez
+  une durée de conservation limitée.
+
+## Pour les développeurs
+
+```bash
+npm test             # tests (Node 22, sans compilation)
+npm run verifier     # contrôle des types TypeScript
+cp .dev.vars.example .dev.vars && npm run dev   # Worker en local sur http://localhost:8787
+```
+
+| Fichier | Rôle |
+|---|---|
+| `src/index.ts` | Entrée du Worker, routes, Durable Objects (`ConversationClient`, `Registre`) |
+| `src/traitement.ts` | Déroulé d'une conversation : regroupement, pause, médias, outils, alertes |
+| `src/agent.ts` | Appel à Claude, boucle d'outils, mise en forme selon le canal |
+| `src/consignes.ts` | Consignes de l'agent, construites depuis les textes du site |
+| `src/meta.ts` | Signature des webhooks, lecture WhatsApp / Messenger, envoi, médias |
+| `src/commandes.ts` | Commandes `#dire`, `#pause`, `#reprendre`, `#prospects` |
+| `src/registre.ts`, `src/admin.ts` | Fichier des prospects et page `/prospects` |
+| `src/alertes.ts` | Alertes WhatsApp, avec le modèle en secours |
+| `outils/discuter.ts` | Discussion avec l'agent dans le terminal |
+
+Choix techniques :
+
+- L'agent utilise l'API Messages de Claude avec une boucle d'outils écrite à la main. Il n'a
+  besoin ni de serveur ni de bac à sable.
+- Le modèle demandé peut refuser une réponse pour une raison de sécurité. Dans ce cas, les
+  replis côté serveur (`fallbacks: "default"`) relancent la même demande sur un autre modèle.
+- L'historique est renvoyé en texte seulement, sans les anciens blocs de réflexion : l'API
+  accepte ce format, et il reste léger.
+- Le contexte du tour (date, canal, prospect déjà enregistré…) est envoyé dans un message
+  `system` placé après l'historique. Les consignes restent ainsi identiques d'un appel à
+  l'autre, et donc en cache.

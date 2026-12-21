@@ -1,0 +1,8 @@
+# Copiez ce fichier en .dev.vars pour lancer l'agent sur votre ordinateur (npm run dev).
+# Ne publiez jamais .dev.vars : il contient vos clés.
+ANTHROPIC_API_KEY=
+META_APP_SECRET=
+META_VERIFY_TOKEN=
+WHATSAPP_TOKEN=
+MESSENGER_PAGE_TOKEN=
+ADMIN_TOKEN=

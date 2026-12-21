@@ -1,0 +1,203 @@
+/**
+ * Point d'entrée du Worker Cloudflare.
+ *
+ *   GET  /webhook         vérification de l'adresse par Meta (une seule fois)
+ *   POST /webhook         messages WhatsApp et Messenger envoyés par Meta
+ *   GET  /prospects       liste des prospects (protégée par ADMIN_TOKEN)
+ *   GET  /prospects.csv   la même liste pour Excel
+ *   GET  /                « en ligne »
+ */
+import Anthropic from '@anthropic-ai/sdk';
+import { DurableObject } from 'cloudflare:workers';
+import { csvProspects, pageProspects } from './admin.ts';
+import { alerter } from './alertes.ts';
+import { executerCommande, type Pilotage } from './commandes.ts';
+import { reglages, type Env } from './config.ts';
+import { construireConsignes } from './consignes.ts';
+import { enBase64, lireWebhook, signalerLecture, signatureValide, type AccesMeta, type Fichier } from './meta.ts';
+import { ajouterProspect, listerProspects } from './registre.ts';
+import { Traitement, type Dependances } from './traitement.ts';
+import type { Canal, EchoHumain, MessageEntrant, Prospect } from './types.ts';
+
+// ---------------------------------------------------------------------------
+// Une « boîte » par client : elle garde l'historique et traite les messages dans l'ordre.
+// ---------------------------------------------------------------------------
+
+export class ConversationClient extends DurableObject<Env> {
+  private traitement(): Traitement {
+    return new Traitement(dependances(this.env, this.ctx));
+  }
+  async recevoir(m: MessageEntrant) {
+    return this.traitement().recevoir(m);
+  }
+  async echoHumain(e: EchoHumain) {
+    return this.traitement().echoHumain(e);
+  }
+  async messageDuResponsable(canal: Canal, idClient: string, texte: string) {
+    return this.traitement().messageDuResponsable(canal, idClient, texte);
+  }
+  async pause(canal: Canal, idClient: string) {
+    return this.traitement().pause(canal, idClient);
+  }
+  async reprendre(canal: Canal, idClient: string) {
+    return this.traitement().reprendre(canal, idClient);
+  }
+  override async alarm() {
+    await this.traitement().reveil();
+  }
+}
+
+/** Le fichier des prospects, commun à toute l'agence. */
+export class Registre extends DurableObject<Env> {
+  async ajouter(p: Prospect) {
+    await ajouterProspect(this.ctx.storage, p);
+  }
+  async lister(limite: number) {
+    return listerProspects(this.ctx.storage, limite);
+  }
+}
+
+// ---------------------------------------------------------------------------
+
+const conversation = (env: Env, canal: Canal, idClient: string) =>
+  env.CONVERSATIONS.get(env.CONVERSATIONS.idFromName(`${canal}:${idClient}`));
+
+const registre = (env: Env) => env.REGISTRE.get(env.REGISTRE.idFromName('registre'));
+
+function accesMeta(env: Env): AccesMeta {
+  return {
+    graph: reglages(env).graph,
+    ...(env.WHATSAPP_TOKEN ? { whatsappToken: env.WHATSAPP_TOKEN } : {}),
+    ...(env.WHATSAPP_PHONE_NUMBER_ID ? { whatsappNumeroId: env.WHATSAPP_PHONE_NUMBER_ID } : {}),
+    ...(env.MESSENGER_PAGE_TOKEN ? { messengerToken: env.MESSENGER_PAGE_TOKEN } : {}),
+  };
+}
+
+let consignesEnCache: { nom: string; texte: string } | undefined;
+function consignes(nomResponsable: string): string {
+  if (consignesEnCache?.nom !== nomResponsable) consignesEnCache = { nom: nomResponsable, texte: construireConsignes(nomResponsable) };
+  return consignesEnCache.texte;
+}
+
+function dependances(env: Env, ctx: DurableObjectState): Dependances {
+  const r = reglages(env);
+  const acces = accesMeta(env);
+  const claude = new Anthropic({
+    apiKey: env.ANTHROPIC_API_KEY,
+    ...(env.ANTHROPIC_BASE_URL ? { baseURL: env.ANTHROPIC_BASE_URL } : {}),
+  });
+  const pilotage: Pilotage = {
+    dire: (canal, id, texte) => conversation(env, canal, id).messageDuResponsable(canal, id, texte),
+    pause: (canal, id) => conversation(env, canal, id).pause(canal, id),
+    reprendre: (canal, id) => conversation(env, canal, id).reprendre(canal, id),
+    derniersProspects: async (n) => (await registre(env).lister(n)) as Prospect[],
+  };
+  return {
+    stockage: ctx.storage,
+    planifierReveil: (ms) => ctx.storage.setAlarm(Date.now() + ms),
+    acces,
+    appelClaude: (params) => claude.beta.messages.create(params),
+    consignes: consignes(r.nomResponsable),
+    modele: r.modele,
+    effort: r.effort,
+    nomResponsable: r.nomResponsable,
+    pauseHeures: r.pauseHeures,
+    delaiRegroupementMs: r.delaiRegroupementMs,
+    actif: r.actif,
+    numeroResponsable: r.numeroAlerte,
+    alerter: (texte) => alerter(acces, { numero: r.numeroAlerte, modele: env.ALERTE_MODELE, langue: env.ALERTE_MODELE_LANGUE }, texte),
+    enregistrerProspect: (p) => registre(env).ajouter(p),
+    commande: (texte) => executerCommande(texte, pilotage),
+    ...(env.AI ? { transcrire: (f: Fichier) => transcrire(env, f) } : {}),
+    maintenant: () => Date.now(),
+  };
+}
+
+/** Transcrit un message vocal avec Whisper (Workers AI). En cas d'échec, l'agent demande d'écrire. */
+async function transcrire(env: Env, f: Fichier): Promise<string | null> {
+  try {
+    const r = (await env.AI!.run('@cf/openai/whisper-large-v3-turbo', { audio: enBase64(f.octets) })) as { text?: string };
+    return r?.text?.trim() || null;
+  } catch (e) {
+    console.warn('Transcription impossible :', (e as Error).message);
+    return null;
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Requêtes HTTP
+// ---------------------------------------------------------------------------
+
+export default {
+  async fetch(req: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
+    const url = new URL(req.url);
+
+    if (url.pathname === '/webhook') {
+      if (req.method === 'GET') return verifierAbonnement(url, env);
+      if (req.method === 'POST') return recevoirWebhook(req, env, ctx);
+      return new Response('Méthode non autorisée', { status: 405 });
+    }
+
+    if (url.pathname === '/prospects' || url.pathname === '/prospects.csv') {
+      const cle = cleAdmin(req, url);
+      if (!env.ADMIN_TOKEN || !cle || !egal(cle, env.ADMIN_TOKEN)) return new Response('Accès refusé', { status: 401 });
+      const liste = await registre(env).lister(2000);
+      return url.pathname.endsWith('.csv') ? csvProspects(liste) : pageProspects(liste, cle);
+    }
+
+    if (url.pathname === '/') return new Response('Agent IA BIDOSS PARAISO : en ligne.', { headers: { 'content-type': 'text/plain; charset=utf-8' } });
+    return new Response('Introuvable', { status: 404 });
+  },
+} satisfies ExportedHandler<Env>;
+
+/** Meta vérifie l'adresse du webhook en envoyant le jeton choisi (META_VERIFY_TOKEN). */
+function verifierAbonnement(url: URL, env: Env): Response {
+  const jeton = url.searchParams.get('hub.verify_token') ?? '';
+  if (url.searchParams.get('hub.mode') === 'subscribe' && env.META_VERIFY_TOKEN && egal(jeton, env.META_VERIFY_TOKEN)) {
+    return new Response(url.searchParams.get('hub.challenge') ?? '', { status: 200 });
+  }
+  return new Response('Jeton de vérification incorrect', { status: 403 });
+}
+
+async function recevoirWebhook(req: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
+  const brut = await req.text();
+  if (!(await signatureValide(brut, req.headers.get('x-hub-signature-256'), env.META_APP_SECRET))) {
+    return new Response('Signature invalide', { status: 401 });
+  }
+  let corps: unknown;
+  try {
+    corps = JSON.parse(brut);
+  } catch {
+    return new Response('JSON invalide', { status: 400 });
+  }
+
+  const { messages, echos } = lireWebhook(corps as Record<string, unknown>, env.META_APP_ID);
+  const acces = accesMeta(env);
+  try {
+    // On attend que chaque message soit bien rangé avant de répondre « reçu » à Meta :
+    // en cas de problème, Meta le renverra plus tard.
+    await Promise.all([
+      ...messages.map(async (m) => {
+        const issue = await conversation(env, m.canal, m.idClient).recevoir(m);
+        if (issue === 'en_attente') ctx.waitUntil(signalerLecture(acces, m));
+      }),
+      ...echos.map((e) => conversation(env, e.canal, e.idClient).echoHumain(e)),
+    ]);
+  } catch (e) {
+    console.error('Message non enregistré :', e);
+    return new Response('Erreur temporaire', { status: 500 });
+  }
+  return new Response('EVENT_RECEIVED', { status: 200 });
+}
+
+function cleAdmin(req: Request, url: URL): string {
+  const entete = req.headers.get('authorization') ?? '';
+  return entete.startsWith('Bearer ') ? entete.slice(7).trim() : (url.searchParams.get('cle') ?? '');
+}
+
+function egal(a: string, b: string): boolean {
+  if (a.length !== b.length) return false;
+  let diff = 0;
+  for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return diff === 0;
+}

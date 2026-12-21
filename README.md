@@ -58,6 +58,13 @@ Importer le dépôt : `netlify.toml` contient déjà la configuration. Ajouter `
 ### Vercel
 Importer le dépôt : `vercel.json` contient déjà la configuration. Ajouter `SITE_URL`.
 
+## Agent IA WhatsApp + Messenger
+
+Le dossier [`agent-ia/`](agent-ia/README.md) contient l'assistant qui répond aux clients sur
+WhatsApp et Messenger (Worker Cloudflare + Claude). Il lit ses informations dans
+`src/content/textes.ts` : modifier un texte du site met aussi l'agent à jour.
+Il se déploie à part, avec ses propres commandes : voir [`agent-ia/README.md`](agent-ia/README.md).
+
 ## Organisation
 
 ```

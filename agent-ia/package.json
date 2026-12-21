@@ -1,0 +1,26 @@
+{
+  "name": "bidoss-agent-ia",
+  "private": true,
+  "type": "module",
+  "version": "1.0.0",
+  "description": "Agent IA de BIDOSS PARAISO : répond aux clients sur WhatsApp et Messenger avec Claude.",
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "test": "node --experimental-strip-types --no-warnings --test test/*.test.ts",
+    "verifier": "tsc --noEmit",
+    "discuter": "node --experimental-strip-types --no-warnings outils/discuter.ts"
+  },
+  "engines": {
+    "node": ">=22.6"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.23.0"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^5.20261217.1",
+    "@types/node": "^26.6.12",
+    "typescript": "^5.9.3",
+    "wrangler": "^4.176.1"
+  }
+}
