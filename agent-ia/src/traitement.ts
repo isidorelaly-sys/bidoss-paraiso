@@ -208,7 +208,8 @@ export class Traitement {
       else if (!reponse) echec = 'réponse vide';
     } catch (e) {
       echec = raisonEchec(e);
-      console.error('Erreur de l’agent :', e);
+      const { status, type } = (e ?? {}) as { status?: unknown; type?: unknown };
+      console.error(`Erreur de l’agent (statut ${String(status)}, ${String(type)}) : ${echec}`, e);
       // Claude inutilisable (crédit épuisé, clé refusée) : le modèle gratuit de Workers AI répond à sa place.
       if (claudeInutilisable(e) && this.d.secours) {
         try {
@@ -461,8 +462,9 @@ function alerteProspect(p: Prospect, miseAJour: boolean): string {
 
 /** L'API Claude refuse l'appel faute de crédit (erreur 402, type billing_error). */
 export function estCreditEpuise(e: unknown): boolean {
-  const { status, type } = (e ?? {}) as { status?: unknown; type?: unknown };
-  return status === 402 || type === 'billing_error';
+  const { status, type, message } = (e ?? {}) as { status?: unknown; type?: unknown; message?: unknown };
+  // Sans crédit, l'API peut aussi répondre 400 « Your credit balance is too low… ».
+  return status === 402 || type === 'billing_error' || (status === 400 && /credit balance/i.test(String(message)));
 }
 
 /** Claude ne répondra pas tant que le responsable n'agit pas : crédit épuisé, clé refusée ou sans droits. */

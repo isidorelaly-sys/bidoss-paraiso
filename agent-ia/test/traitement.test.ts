@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { afterEach, describe, it } from 'node:test';
 import { executerCommande, lireReference, type Pilotage } from '../src/commandes.ts';
 import { ajouterProspect, garderAlerte, listerProspects, viderAlertes } from '../src/registre.ts';
-import { Traitement } from '../src/traitement.ts';
+import { estCreditEpuise, Traitement } from '../src/traitement.ts';
 import type { EtatConversation, MessageEntrant, Prospect } from '../src/types.ts';
 import { dependancesTest, fauxClaude, fauxMeta, reponseClaude, StockageMemoire } from './aides.ts';
 
@@ -183,6 +183,12 @@ describe("conversation d'un client", () => {
     await tr.reveil();
     assert.equal(appele, false);
     assert.match(meta.envois()[0]!.texte, /Je le transmets à Isidore/);
+  });
+
+  it('reconnaît le crédit épuisé annoncé par une erreur 400', () => {
+    const panne = Object.assign(new Error('400 Your credit balance is too low to access the Anthropic API.'), { status: 400 });
+    assert.equal(estCreditEpuise(panne), true);
+    assert.equal(estCreditEpuise(Object.assign(new Error('max_tokens trop grand'), { status: 400 })), false);
   });
 
   it('passe aussi au secours gratuit quand la clé Claude est refusée', async () => {
