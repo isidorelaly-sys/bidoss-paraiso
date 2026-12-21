@@ -198,7 +198,7 @@ export class Traitement {
       if (resultat.refus) echec = 'le modèle a refusé de répondre';
       else if (!reponse) echec = 'réponse vide';
     } catch (e) {
-      echec = (e as Error).message;
+      echec = raisonEchec(e);
       console.error('Erreur de l’agent :', e);
     }
 
@@ -428,4 +428,16 @@ function alerteProspect(p: Prospect, miseAJour: boolean): string {
     `Besoin : ${ou(p.resume)}`,
     lienClient(p.canal, p.idClient),
   ].join('\n');
+}
+
+/** Explique en clair les pannes de l'API Claude qui demandent une action du responsable. */
+export function raisonEchec(e: unknown): string {
+  const { status, type } = (e ?? {}) as { status?: unknown; type?: unknown };
+  if (status === 402 || type === 'billing_error') {
+    return 'crédit de l’API Claude épuisé : rechargez-le sur platform.claude.com, rubrique Billing';
+  }
+  if (status === 401 || type === 'authentication_error') {
+    return 'clé API Claude refusée : vérifiez le secret ANTHROPIC_API_KEY';
+  }
+  return e instanceof Error ? e.message : String(e);
 }

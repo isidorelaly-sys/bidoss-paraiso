@@ -39,6 +39,7 @@ Deux habitudes rendent ce parcours fiable :
    `/prospects` reste aussi consultable à tout moment.
 
 Un seul poste ne peut pas être gratuit : **l'API Claude**, payée à l'usage (voir [Coûts](#coûts-estimation)).
+Elle est indépendante de votre abonnement claude.ai (voir l'étape 6).
 Le modèle réglé, **Sonnet 5.6**, coûte environ 5 à 15 $ pour 1 000 réponses ; Haiku 5.5 descend
 sous 1 $.
 
@@ -142,7 +143,15 @@ sa propre connexion (`/login`) expire, refaites `/login` avant de continuer.
 ### 6. Clé Claude
 
 [platform.claude.com](https://platform.claude.com) → **API keys** → créez une clé →
-`ANTHROPIC_API_KEY`. Ajoutez un petit crédit : c'est la seule dépense obligatoire. Pour la
+`ANTHROPIC_API_KEY`. Ajoutez un petit crédit : c'est la seule dépense obligatoire.
+
+**Abonnement claude.ai et API sont deux choses séparées.** L'agent n'utilise pas votre compte
+claude.ai (gratuit, Pro ou Max) : il fonctionne avec la clé API et le crédit de
+platform.claude.com, facturés à part. Si votre abonnement claude.ai expire, l'agent continue
+normalement. En revanche, l'API n'a pas de formule gratuite, Sonnet compris : quand le crédit API
+est épuisé, l'agent répond au client « Merci pour votre message. Je le transmets à Isidore, qui
+vous répond ici dès que possible » et vous envoie l'alerte « crédit de l'API Claude épuisé ».
+Rechargez alors le crédit sur platform.claude.com, rubrique Billing. Pour la
 réduire encore, mettez `MODELE = "claude-haiku-5-5"` dans `wrangler.toml` (voir [Coûts](#coûts-estimation)).
 
 ### 7. Déployer sur Cloudflare

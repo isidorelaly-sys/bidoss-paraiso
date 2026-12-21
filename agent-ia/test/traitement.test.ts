@@ -132,6 +132,17 @@ describe("conversation d'un client", () => {
     await tr.reveil();
     assert.equal(t.alertes.length, 1, 'une seule alerte pour une panne qui dure');
   });
+
+  it('dit clairement au responsable que le crédit Claude est épuisé', async () => {
+    meta = fauxMeta();
+    const panne = Object.assign(new Error('Your credit balance is too low'), { status: 402, type: 'billing_error' });
+    const t = dependancesTest({ appelClaude: fauxClaude([panne]).appel });
+    const tr = new Traitement(t.d);
+    await tr.recevoir(msg('w1', 'Bonjour'));
+    await tr.reveil();
+    assert.match(meta.envois()[0]!.texte, /Je le transmets à Isidore/);
+    assert.match(t.alertes[0]!, /crédit de l’API Claude épuisé/);
+  });
 });
 
 describe('quand un humain reprend la main', () => {
