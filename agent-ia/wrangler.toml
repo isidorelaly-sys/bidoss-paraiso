@@ -41,6 +41,8 @@ NOM_RESPONSABLE = "Isidore"
 MODELE = "claude-sonnet-5-6"
 # low = rapide et économique (conseillé pour discuter) ; medium ou high = plus réfléchi
 EFFORT = "low"
+# Secours gratuit (Workers AI) quand le crédit Claude est épuisé. Laisser vide pour le désactiver.
+MODELE_SECOURS = "@cf/mistralai/mistral-small-3.1-24b-instruct"
 GRAPH_VERSION = "v24.0"
 # Durée de la pause de l'agent quand un humain reprend une conversation
 PAUSE_HEURES = "12"

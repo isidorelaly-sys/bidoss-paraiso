@@ -4,11 +4,13 @@
  * Les autres se règlent dans wrangler.toml, section [vars].
  */
 
+import { MODELE_SECOURS_PAR_DEFAUT } from './secours.ts';
+
 /** Variables d'environnement disponibles dans le Worker. */
 export interface Env {
   CONVERSATIONS: DurableObjectNamespace<import('./index.ts').ConversationClient>;
   REGISTRE: DurableObjectNamespace<import('./index.ts').Registre>;
-  /** Workers AI (facultatif) : sert à transcrire les messages vocaux. */
+  /** Workers AI (facultatif) : transcrit les messages vocaux et sert de secours gratuit. */
   AI?: { run(modele: string, entree: Record<string, unknown>): Promise<unknown> };
 
   // --- Secrets ---
@@ -32,6 +34,7 @@ export interface Env {
   PAUSE_HEURES?: string;
   DELAI_REGROUPEMENT_MS?: string;
   AGENT_ACTIF?: string;
+  MODELE_SECOURS?: string;
   /** Pour les tests seulement : adresses de remplacement des API. */
   ANTHROPIC_BASE_URL?: string;
   GRAPH_URL?: string;
@@ -48,6 +51,8 @@ export const reglages = (env: Env) => ({
   nomResponsable: env.NOM_RESPONSABLE?.trim() || 'Isidore',
   actif: (env.AGENT_ACTIF ?? 'oui').trim().toLowerCase() !== 'non',
   numeroAlerte: chiffres(env.ALERTE_WHATSAPP),
+  // Vide = secours gratuit désactivé.
+  modeleSecours: env.MODELE_SECOURS === undefined ? MODELE_SECOURS_PAR_DEFAUT : env.MODELE_SECOURS.trim(),
 });
 
 function nombre(valeur: string | undefined, parDefaut: number): number {

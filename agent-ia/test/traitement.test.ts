@@ -133,6 +133,58 @@ describe("conversation d'un client", () => {
     assert.equal(t.alertes.length, 1, 'une seule alerte pour une panne qui dure');
   });
 
+  it('fait répondre le secours gratuit quand le crédit Claude est épuisé', async () => {
+    meta = fauxMeta();
+    const panne = Object.assign(new Error('Your credit balance is too low'), { status: 402, type: 'billing_error' });
+    const demandes: unknown[] = [];
+    const t = dependancesTest({
+      appelClaude: fauxClaude([panne]).appel,
+      secours: async (d) => (demandes.push(d), 'Merci Kofi ! Isidore vous répond ici même.'),
+    });
+    const tr = new Traitement(t.d);
+    await tr.recevoir(msg('w1', 'Je veux un logo'));
+    await tr.reveil();
+    assert.equal(meta.envois()[0]!.texte, 'Merci Kofi ! Isidore vous répond ici même.');
+    assert.equal((demandes[0] as any).entree.texte, 'Je veux un logo');
+    assert.match(t.alertes[0]!, /secours gratuit a répondu à Kofi/);
+    assert.match(t.alertes[0]!, /crédit de l’API Claude épuisé/);
+    assert.match(t.alertes[0]!, /Réponse envoyée : Merci Kofi/);
+    assert.match(t.alertes[0]!, new RegExp(`#pause ${CLIENT}`));
+    const etat = (await t.stockage.get<EtatConversation>('etat'))!;
+    assert.deepEqual(etat.tours.map((x) => x.role), ['client', 'agent']);
+  });
+
+  it('envoie le message d’attente si le secours est écarté ou en panne', async () => {
+    const panne = Object.assign(new Error('credit'), { status: 402 });
+    for (const [secours, motif] of [
+      [async () => '', /écartée/],
+      [async () => Promise.reject(new Error('quota du jour atteint')), /secours gratuit indisponible \(quota du jour atteint\)/],
+    ] as const) {
+      meta = fauxMeta();
+      const t = dependancesTest({ appelClaude: fauxClaude([panne]).appel, secours });
+      const tr = new Traitement(t.d);
+      await tr.recevoir(msg('w1', 'Bonjour'));
+      await tr.reveil();
+      assert.match(meta.envois()[0]!.texte, /Je le transmets à Isidore/);
+      assert.match(t.alertes[0]!, motif);
+      meta.restaurer();
+    }
+  });
+
+  it("n'appelle pas le secours pour une autre panne que le crédit", async () => {
+    meta = fauxMeta();
+    let appele = false;
+    const t = dependancesTest({
+      appelClaude: fauxClaude([new Error('Surcharge'), new Error('Surcharge')]).appel,
+      secours: async () => ((appele = true), 'non'),
+    });
+    const tr = new Traitement(t.d);
+    await tr.recevoir(msg('w1', 'Bonjour'));
+    await tr.reveil();
+    assert.equal(appele, false);
+    assert.match(meta.envois()[0]!.texte, /Je le transmets à Isidore/);
+  });
+
   it('dit clairement au responsable que le crédit Claude est épuisé', async () => {
     meta = fauxMeta();
     const panne = Object.assign(new Error('Your credit balance is too low'), { status: 402, type: 'billing_error' });

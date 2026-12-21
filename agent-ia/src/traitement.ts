@@ -9,8 +9,9 @@
  * Ce fichier ne dépend pas de Cloudflare : tout ce qu'il utilise lui est donné
  * (stockage, réveil, envoi…), ce qui permet de le tester sur un ordinateur.
  */
-import { adapterFormat, faireRepondre, type AppelClaude, type EntreeTour } from './agent.ts';
+import { adapterFormat, faireRepondre, type AppelClaude, type ContexteTour, type EntreeTour } from './agent.ts';
 import { envoyerTexte, enBase64, telechargerPiece, type AccesMeta, type Fichier } from './meta.ts';
+import type { DemandeSecours } from './secours.ts';
 import type { Canal, EchoHumain, EtatConversation, MessageEntrant, Prospect, Tour } from './types.ts';
 
 export interface Stockage {
@@ -43,6 +44,11 @@ export interface Dependances {
   recupererAlertes?(): Promise<string[]>;
   /** Transcrit un message vocal (facultatif). */
   transcrire?(fichier: Fichier): Promise<string | null>;
+  /**
+   * Secours gratuit (Workers AI), appelé seulement quand le crédit de l'API Claude est épuisé.
+   * Renvoie une chaîne vide si la réponse est écartée.
+   */
+  secours?(demande: DemandeSecours): Promise<string>;
   maintenant(): number;
 }
 
@@ -173,8 +179,18 @@ export class Traitement {
       return;
     }
 
+    const contexte: ContexteTour = {
+      canal,
+      ...(etat.nomProfil ? { nomProfil: etat.nomProfil } : {}),
+      maintenant: new Date(this.d.maintenant()),
+      ...(etat.prospectLe ? { prospectLe: etat.prospectLe } : {}),
+      ...(etat.responsablePrevenuLe ? { responsablePrevenuLe: etat.responsablePrevenuLe } : {}),
+      premierMessage: etat.tours.length === 0,
+    };
+
     let reponse = '';
     let echec = '';
+    let parSecours = false;
     try {
       const resultat = await faireRepondre({
         appelClaude: this.d.appelClaude,
@@ -184,14 +200,7 @@ export class Traitement {
         nomResponsable: this.d.nomResponsable,
         historique: etat.tours,
         entree,
-        contexte: {
-          canal,
-          ...(etat.nomProfil ? { nomProfil: etat.nomProfil } : {}),
-          maintenant: new Date(this.d.maintenant()),
-          ...(etat.prospectLe ? { prospectLe: etat.prospectLe } : {}),
-          ...(etat.responsablePrevenuLe ? { responsablePrevenuLe: etat.responsablePrevenuLe } : {}),
-          premierMessage: etat.tours.length === 0,
-        },
+        contexte,
         executerOutil: (nom, donnees) => this.executerOutil(canal, idClient, nom, donnees),
       });
       reponse = resultat.reponse;
@@ -200,14 +209,34 @@ export class Traitement {
     } catch (e) {
       echec = raisonEchec(e);
       console.error('Erreur de l’agent :', e);
+      // Crédit Claude épuisé : le modèle gratuit de Workers AI répond à sa place.
+      if (estCreditEpuise(e) && this.d.secours) {
+        try {
+          reponse = await this.d.secours({ historique: etat.tours, entree, contexte });
+          if (reponse) parSecours = true;
+          else echec += ' ; réponse de secours écartée (prix, délai ou texte vide)';
+        } catch (err) {
+          echec += ` ; secours gratuit indisponible (${(err as Error).message})`;
+          console.error('Secours Workers AI :', err);
+        }
+      }
     }
 
     if (echec) {
-      reponse = `Merci pour votre message. Je le transmets à ${this.d.nomResponsable}, qui vous répond ici dès que possible.`;
+      if (!parSecours) {
+        reponse = `Merci pour votre message. Je le transmets à ${this.d.nomResponsable}, qui vous répond ici dès que possible.`;
+      }
       const deja = etat.responsablePrevenuLe && this.d.maintenant() - etat.responsablePrevenuLe < ALERTE_REPETEE_APRES_MS;
       if (!deja) {
+        const tete = parSecours
+          ? `L'agent de secours gratuit a répondu à ${nomAffiche(etat)} sur ${nomCanal(canal)} (${echec}). Il n'enregistre pas les prospects : reprenez cette conversation.`
+          : `L'agent n'a pas pu répondre (${echec}) à ${nomAffiche(etat)} sur ${nomCanal(canal)}.`;
+        const envoye = parSecours ? `\nRéponse envoyée : ${couper(reponse, 600)}` : '';
+        const suite = parSecours
+          ? `\nPour recevoir ses prochains messages : #pause ${refClient(canal, idClient)}`
+          : '';
         await this.d.alerter(
-          `L'agent n'a pas pu répondre (${echec}) à ${nomAffiche(etat)} sur ${nomCanal(canal)}.\nMessage : ${couper(entree.texte, 600)}\n${lienClient(canal, idClient)}`,
+          `${tete}\nMessage : ${couper(entree.texte, 600)}${envoye}\n${lienClient(canal, idClient)}${suite}`,
         );
         await this.modifier(canal, idClient, (e) => (e.responsablePrevenuLe = this.d.maintenant()));
       }
@@ -430,10 +459,16 @@ function alerteProspect(p: Prospect, miseAJour: boolean): string {
   ].join('\n');
 }
 
+/** L'API Claude refuse l'appel faute de crédit (erreur 402, type billing_error). */
+export function estCreditEpuise(e: unknown): boolean {
+  const { status, type } = (e ?? {}) as { status?: unknown; type?: unknown };
+  return status === 402 || type === 'billing_error';
+}
+
 /** Explique en clair les pannes de l'API Claude qui demandent une action du responsable. */
 export function raisonEchec(e: unknown): string {
   const { status, type } = (e ?? {}) as { status?: unknown; type?: unknown };
-  if (status === 402 || type === 'billing_error') {
+  if (estCreditEpuise(e)) {
     return 'crédit de l’API Claude épuisé : rechargez-le sur platform.claude.com, rubrique Billing';
   }
   if (status === 401 || type === 'authentication_error') {

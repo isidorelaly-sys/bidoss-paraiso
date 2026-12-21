@@ -16,6 +16,7 @@ import { reglages, type Env } from './config.ts';
 import { construireConsignes } from './consignes.ts';
 import { enBase64, lireWebhook, signalerLecture, signatureValide, type AccesMeta, type Fichier } from './meta.ts';
 import { ajouterProspect, garderAlerte, listerProspects, viderAlertes } from './registre.ts';
+import { repondreSecours, type DemandeSecours } from './secours.ts';
 import { Traitement, type Dependances } from './traitement.ts';
 import type { Canal, EchoHumain, MessageEntrant, Prospect } from './types.ts';
 
@@ -92,11 +93,25 @@ function dependances(env: Env, ctx: DurableObjectState): Dependances {
     apiKey: env.ANTHROPIC_API_KEY,
     ...(env.ANTHROPIC_BASE_URL ? { baseURL: env.ANTHROPIC_BASE_URL } : {}),
   });
+  // Secours gratuit (Workers AI) quand le crédit Claude est épuisé.
+  const ai = env.AI;
+  const secours =
+    ai && r.modeleSecours
+      ? (d: DemandeSecours) =>
+          repondreSecours({
+            lancer: (modele, entree) => ai.run(modele, entree),
+            modele: r.modeleSecours,
+            consignes: consignes(r.nomResponsable),
+            nomResponsable: r.nomResponsable,
+            ...d,
+          })
+      : undefined;
   const pilotage: Pilotage = {
     dire: (canal, id, texte) => conversation(env, canal, id).messageDuResponsable(canal, id, texte),
     pause: (canal, id) => conversation(env, canal, id).pause(canal, id),
     reprendre: (canal, id) => conversation(env, canal, id).reprendre(canal, id),
     derniersProspects: async (n) => (await registre(env).lister(n)) as Prospect[],
+    ...(secours ? { essayerSecours: (texte: string) => essayerSecours(secours, r.modeleSecours, texte) } : {}),
   };
   return {
     stockage: ctx.storage,
@@ -121,8 +136,25 @@ function dependances(env: Env, ctx: DurableObjectState): Dependances {
     enregistrerProspect: (p) => registre(env).ajouter(p),
     commande: (texte) => executerCommande(texte, pilotage),
     ...(env.AI ? { transcrire: (f: Fichier) => transcrire(env, f) } : {}),
+    ...(secours ? { secours } : {}),
     maintenant: () => Date.now(),
   };
+}
+
+/** Commande #secours : montre au responsable ce que répondrait le secours gratuit. */
+async function essayerSecours(secours: (d: DemandeSecours) => Promise<string>, modele: string, texte: string): Promise<string> {
+  try {
+    const reponse = await secours({
+      historique: [],
+      entree: { texte, medias: [] },
+      contexte: { canal: 'whatsapp', maintenant: new Date(), premierMessage: true },
+    });
+    return reponse
+      ? `Réponse du secours gratuit (${modele}) :\n\n${reponse}`
+      : 'Réponse écartée par le filtre (prix, délai ou texte vide) : le client recevrait le message d’attente.';
+  } catch (e) {
+    return `Secours gratuit indisponible : ${(e as Error).message}`;
+  }
 }
 
 /** Transcrit un message vocal avec Whisper (Workers AI). En cas d'échec, l'agent demande d'écrire. */

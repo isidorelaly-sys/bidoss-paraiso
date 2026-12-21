@@ -17,6 +17,8 @@ la demande, enregistre le prospect et prévient Isidore sur son WhatsApp personn
 - Attend 2,5 secondes pour **regrouper les messages envoyés d'affilée** et répondre une seule fois.
 - **Regarde les images** (par exemple le logo actuel du client) et lit les PDF.
 - **Transcrit les messages vocaux** avec Whisper (Workers AI de Cloudflare).
+- **Continue de répondre si le crédit Claude est épuisé**, avec un modèle gratuit de Cloudflare
+  (voir l'étape 6).
 - **Se met en pause** pour un client dès que vous lui répondez vous-même.
 - Dit honnêtement qu'il est un assistant virtuel si on le lui demande.
 
@@ -39,7 +41,8 @@ Deux habitudes rendent ce parcours fiable :
    `/prospects` reste aussi consultable à tout moment.
 
 Un seul poste ne peut pas être gratuit : **l'API Claude**, payée à l'usage (voir [Coûts](#coûts-estimation)).
-Elle est indépendante de votre abonnement claude.ai (voir l'étape 6).
+Elle est indépendante de votre abonnement claude.ai. Si son crédit est épuisé, un modèle gratuit
+de Cloudflare répond en attendant (voir l'étape 6).
 Le modèle réglé, **Sonnet 5.6**, coûte environ 5 à 15 $ pour 1 000 réponses ; Haiku 5.5 descend
 sous 1 $.
 
@@ -73,6 +76,7 @@ de l'agence :
 | `#pause 22901XXXXXXXX` | L'agent ne répond plus à ce client. Ses messages vous sont transférés. |
 | `#reprendre 22901XXXXXXXX` | L'agent répond de nouveau à ce client. |
 | `#prospects` (ou `#prospects 10`) | Les derniers prospects |
+| `#secours Bonjour, c'est combien un logo ?` | Montre ce que répondrait le secours gratuit. Rien n'est envoyé au client. |
 
 Chaque message que vous envoyez ainsi rouvre pour 24 h la fenêtre des alertes, et vous livre
 celles qui ont été bloquées entre-temps.
@@ -143,16 +147,26 @@ sa propre connexion (`/login`) expire, refaites `/login` avant de continuer.
 ### 6. Clé Claude
 
 [platform.claude.com](https://platform.claude.com) → **API keys** → créez une clé →
-`ANTHROPIC_API_KEY`. Ajoutez un petit crédit : c'est la seule dépense obligatoire.
+`ANTHROPIC_API_KEY`. Ajoutez un petit crédit : c'est la seule dépense obligatoire. Pour la
+réduire encore, mettez `MODELE = "claude-haiku-5-5"` dans `wrangler.toml` (voir [Coûts](#coûts-estimation)).
 
 **Abonnement claude.ai et API sont deux choses séparées.** L'agent n'utilise pas votre compte
 claude.ai (gratuit, Pro ou Max) : il fonctionne avec la clé API et le crédit de
 platform.claude.com, facturés à part. Si votre abonnement claude.ai expire, l'agent continue
-normalement. En revanche, l'API n'a pas de formule gratuite, Sonnet compris : quand le crédit API
-est épuisé, l'agent répond au client « Merci pour votre message. Je le transmets à Isidore, qui
-vous répond ici dès que possible » et vous envoie l'alerte « crédit de l'API Claude épuisé ».
-Rechargez alors le crédit sur platform.claude.com, rubrique Billing. Pour la
-réduire encore, mettez `MODELE = "claude-haiku-5-5"` dans `wrangler.toml` (voir [Coûts](#coûts-estimation)).
+normalement. En revanche, l'API n'a pas de formule gratuite, Sonnet compris.
+
+**Quand le crédit API est épuisé**, le **secours gratuit** prend le relais : un modèle ouvert de
+Cloudflare Workers AI (`MODELE_SECOURS`, Mistral Small 3.1 par défaut) répond à la place de
+Claude, dans la limite du quota gratuit quotidien de Workers AI. Il répond plus simplement, sans
+images ni PDF, et n'enregistre pas les prospects. Ses réponses passent par un filtre : si elles
+contiennent un montant ou un délai, le client reçoit à la place « Merci pour votre message. Je le
+transmets à Isidore, qui vous répond ici dès que possible ». Même chose quand le quota gratuit
+est atteint. Pour chaque client, vous recevez l'alerte « crédit de l'API Claude épuisé » avec son
+message et la réponse envoyée. Rechargez le crédit sur platform.claude.com, rubrique Billing :
+Claude reprend la main dès le message suivant.
+
+Pour voir ce que répondrait le secours, envoyez depuis votre WhatsApp personnel
+`#secours Bonjour, je veux un logo pour ma boutique. C'est combien ?`. Le client ne reçoit rien.
 
 ### 7. Déployer sur Cloudflare
 
@@ -256,7 +270,7 @@ affiches. Vous pouvez aussi commencer par **Messenger seulement** et brancher Wh
 
 | Poste | Coût |
 |---|---|
-| Cloudflare | Le plan **gratuit** suffit pour démarrer : Workers, Durable Objects et Workers AI (quota quotidien gratuit pour les vocaux). Avec beaucoup d'images ou de vocaux, la limite de calcul du plan gratuit peut être atteinte ; le plan payant coûte 5 $/mois. |
+| Cloudflare | Le plan **gratuit** suffit pour démarrer : Workers, Durable Objects et Workers AI (quota quotidien gratuit, partagé entre la transcription des vocaux et le secours gratuit). Avec beaucoup d'images ou de vocaux, la limite de calcul du plan gratuit peut être atteinte ; le plan payant coûte 5 $/mois. |
 | Claude Sonnet 5.6 (**réglage par défaut**) | 2 $ par million de tokens en entrée, 10 $ en sortie. Les consignes (environ 3 000 tokens) sont mises en cache et coûtent alors beaucoup moins cher. Comptez **0,005 à 0,015 $ par réponse** (3 à 9 FCFA environ), soit **5 à 15 $ pour 1 000 réponses**. |
 | Claude Haiku 5.5 | 0,10 $ par million de tokens en entrée, 0,50 $ en sortie. Comptez **0,0005 à 0,001 $ par réponse**, soit **moins de 1 $ pour 1 000 réponses** (300 à 600 FCFA environ). |
 | Claude Opus 5.5 | 4 $ par million de tokens en entrée, 20 $ en sortie, soit le double de Sonnet : **10 à 30 $ pour 1 000 réponses**. |
@@ -295,6 +309,7 @@ Essayez `"medium"` si les réponses vous semblent trop rapides.
 | `PAUSE_HEURES` | wrangler.toml | Durée de la pause quand un humain reprend (12 h) |
 | `DELAI_REGROUPEMENT_MS` | wrangler.toml | Attente avant de répondre (2 500 ms) |
 | `AGENT_ACTIF` | wrangler.toml | `"non"` coupe l'agent ; les messages vous sont alors transférés |
+| `MODELE_SECOURS` | wrangler.toml | Modèle Workers AI du secours gratuit ; vide pour le désactiver |
 | `GRAPH_VERSION` | wrangler.toml | Version de l'API Meta (`v24.0`) |
 
 ## Données personnelles
@@ -308,6 +323,9 @@ mentionner dans la phrase « données personnelles » des mentions légales du s
 
 - Les vidéos et les autocollants ne sont pas regardés : l'agent demande au client de décrire
   en quelques mots.
+- Le secours gratuit est moins fin que Claude : il ne voit ni images ni PDF, n'enregistre pas
+  les prospects et peut se tromper. Le filtre n'écarte que les montants et les délais : relisez
+  ses réponses dans les alertes, et rechargez le crédit Claude sans tarder.
 - La transcription des vocaux peut se tromper sur les noms propres et les langues locales.
   Elle est signalée à l'agent comme « transcrite automatiquement ».
 - Hors de la fenêtre de 24 h, Meta bloque les messages libres : `#dire` échoue alors, et
@@ -336,6 +354,7 @@ cp .dev.vars.example .dev.vars && npm run dev   # Worker en local sur http://loc
 | `src/commandes.ts` | Commandes `#dire`, `#pause`, `#reprendre`, `#prospects` |
 | `src/registre.ts`, `src/admin.ts` | Fichier des prospects, alertes en attente, page `/prospects` |
 | `src/alertes.ts` | Alertes WhatsApp, avec le modèle en secours |
+| `src/secours.ts` | Secours gratuit Workers AI quand le crédit Claude est épuisé, avec le filtre des montants et délais |
 | `outils/discuter.ts` | Discussion avec l'agent dans le terminal |
 
 Choix techniques :
@@ -348,6 +367,8 @@ Choix techniques :
 - Avec Sonnet 5.6, une réponse peut s'arrêter sur `schema_enforcement_failed` si l'appel d'outil
   ne respecte pas le schéma. Elle est alors jetée sans exécuter ses outils, et la demande est
   renvoyée une fois.
+- Le secours gratuit n'est appelé que sur l'erreur 402 (`billing_error`) de l'API Claude, celle du
+  crédit épuisé. Les autres pannes (surcharge, clé refusée) donnent le message d'attente et une alerte.
 - L'historique est renvoyé en texte seulement, sans les anciens blocs de réflexion : l'API
   accepte ce format, et il reste léger.
 - Le contexte du tour (date, canal, prospect déjà enregistré…) est envoyé dans un message

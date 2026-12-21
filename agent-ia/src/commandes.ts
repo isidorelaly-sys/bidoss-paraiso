@@ -9,6 +9,8 @@ export interface Pilotage {
   pause(canal: Canal, idClient: string): Promise<string>;
   reprendre(canal: Canal, idClient: string): Promise<string>;
   derniersProspects(nombre: number): Promise<Prospect[]>;
+  /** Essaie le secours gratuit sur un message, sans rien envoyer au client. */
+  essayerSecours?(texte: string): Promise<string>;
 }
 
 export const AIDE = [
@@ -17,6 +19,7 @@ export const AIDE = [
   '#pause 22901XXXXXXXX : l’agent ne répond plus à ce client (ses messages vous sont transférés)',
   '#reprendre 22901XXXXXXXX : l’agent répond de nouveau à ce client',
   '#prospects : les 5 derniers prospects (#prospects 10 pour 10)',
+  '#secours votre message : voir ce que répondrait le secours gratuit (utilisé quand le crédit Claude est épuisé)',
   'Pour un client Messenger, utilisez la référence m:… donnée dans l’alerte.',
   'Écrivez au numéro de l’agence au moins une fois par jour (par exemple #prospects) : WhatsApp ne laisse passer les alertes que dans les 24 h qui suivent votre dernier message. Les alertes bloquées vous sont livrées dès votre message suivant.',
 ].join('\n');
@@ -58,6 +61,13 @@ export async function executerCommande(texte: string, p: Pilotage): Promise<stri
     const message = texte.trim().slice(texte.trim().indexOf(ref!) + ref!.length).trim();
     if (!message || !reste.length) return 'Message vide. Exemple : #dire 22901XXXXXXXX Bonjour, ici Isidore…';
     return p.dire(cible.canal, cible.idClient, message);
+  }
+
+  if (commande === '#secours') {
+    if (!p.essayerSecours) return 'Le secours gratuit est désactivé (MODELE_SECOURS vide ou Workers AI absent).';
+    const message = texte.trim().slice(mot.length).trim();
+    if (!message) return 'Exemple : #secours Bonjour, je veux un logo pour ma boutique. C’est combien ?';
+    return p.essayerSecours(message);
   }
 
   return `Commande inconnue.\n\n${AIDE}`;
