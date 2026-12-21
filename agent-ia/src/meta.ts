@@ -251,16 +251,31 @@ export function decouper(texte: string, limite: number): string[] {
   return morceaux;
 }
 
+/** 229XXXXXXXX (ancien numéro béninois à 8 chiffres) devient 22901XXXXXXXX ; sinon null. */
+export function numeroBeninA10Chiffres(numero: string): string | null {
+  return /^229\d{8}$/.test(numero) ? `22901${numero.slice(3)}` : null;
+}
+
 /** Envoie un texte au client, en plusieurs messages si nécessaire. */
 export async function envoyerTexte(acces: AccesMeta, canal: Canal, idClient: string, texte: string): Promise<void> {
   for (const morceau of decouper(texte, LIMITE[canal])) {
     if (canal === 'whatsapp') {
       if (!acces.whatsappToken || !acces.whatsappNumeroId) throw new Error('WHATSAPP_TOKEN ou WHATSAPP_PHONE_NUMBER_ID manquant');
-      await appelGraph(
-        `${acces.graph}/${acces.whatsappNumeroId}/messages`,
-        { messaging_product: 'whatsapp', recipient_type: 'individual', to: idClient, type: 'text', text: { body: morceau, preview_url: false } },
-        acces.whatsappToken,
-      );
+      const envoyer = (to: string) =>
+        appelGraph(
+          `${acces.graph}/${acces.whatsappNumeroId}/messages`,
+          { messaging_product: 'whatsapp', recipient_type: 'individual', to, type: 'text', text: { body: morceau, preview_url: false } },
+          acces.whatsappToken!,
+        );
+      try {
+        await envoyer(idClient);
+      } catch (e) {
+        // Bénin : WhatsApp donne encore l'ancien numéro à 8 chiffres (229 XX XX XX XX), mais la liste
+        // des destinataires de test de Meta n'accepte que le nouveau, avec 01 devant.
+        const nouveau = numeroBeninA10Chiffres(idClient);
+        if (!(e instanceof ErreurMeta && e.code === 131030 && nouveau)) throw e;
+        await envoyer(nouveau);
+      }
     } else {
       if (!acces.messengerToken) throw new Error('MESSENGER_PAGE_TOKEN manquant');
       await appelGraph(
