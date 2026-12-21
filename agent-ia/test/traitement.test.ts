@@ -185,6 +185,25 @@ describe("conversation d'un client", () => {
     assert.match(meta.envois()[0]!.texte, /Je le transmets à Isidore/);
   });
 
+  it('passe aussi au secours gratuit quand la clé Claude est refusée', async () => {
+    meta = fauxMeta();
+    const panne = Object.assign(new Error('invalid x-api-key'), { status: 401, type: 'authentication_error' });
+    let appele = false;
+    const t = dependancesTest({
+      appelClaude: fauxClaude([panne]).appel,
+      secours: async () => {
+        appele = true;
+        return 'Bonjour ! Parlez-moi de votre projet de site.';
+      },
+    });
+    const tr = new Traitement(t.d);
+    await tr.recevoir(msg('w1', 'Bonjour'));
+    await tr.reveil();
+    assert.equal(appele, true);
+    assert.equal(meta.envois()[0]!.texte, 'Bonjour ! Parlez-moi de votre projet de site.');
+    assert.match(t.alertes[0]!, /clé API Claude refusée/);
+  });
+
   it('dit clairement au responsable que le crédit Claude est épuisé', async () => {
     meta = fauxMeta();
     const panne = Object.assign(new Error('Your credit balance is too low'), { status: 402, type: 'billing_error' });
