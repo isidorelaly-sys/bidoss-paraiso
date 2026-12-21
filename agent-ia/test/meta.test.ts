@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { createHmac } from 'node:crypto';
 import { describe, it } from 'node:test';
-import { decouper, lireWebhook, signatureValide } from '../src/meta.ts';
+import { decouper, envoyerTexte, lireWebhook, numeroBeninA10Chiffres, signatureValide } from '../src/meta.ts';
 
 const wa = (valeur: object, field = 'messages') => ({
   object: 'whatsapp_business_account',
@@ -106,5 +106,33 @@ describe('découpage des longs messages', () => {
     const morceaux = decouper(texte, 2000);
     assert.deepEqual(morceaux.map((m) => m.length), [1500, 1500]);
     assert.ok(decouper('x'.repeat(5000), 2000).every((m) => m.length <= 2000));
+  });
+});
+
+describe('numéros béninois', () => {
+  it('ajoute 01 aux anciens numéros à 8 chiffres seulement', () => {
+    assert.equal(numeroBeninA10Chiffres('22961201852'), '2290161201852');
+    assert.equal(numeroBeninA10Chiffres('2290161201852'), null);
+    assert.equal(numeroBeninA10Chiffres('33612345678'), null);
+  });
+
+  it('réessaie avec le numéro à 10 chiffres quand Meta refuse le destinataire', async () => {
+    const original = globalThis.fetch;
+    const destinataires: string[] = [];
+    globalThis.fetch = (async (_url: RequestInfo | URL, init?: RequestInit) => {
+      const corps = JSON.parse(String(init?.body)) as { to: string };
+      destinataires.push(corps.to);
+      if (corps.to === '22961201852') {
+        return new Response(JSON.stringify({ error: { message: 'Recipient phone number not in allowed list', code: 131030 } }), { status: 400 });
+      }
+      return new Response(JSON.stringify({ messages: [{ id: 'wamid.1' }] }), { status: 200 });
+    }) as typeof fetch;
+    try {
+      const acces = { graph: 'https://graph.facebook.com/v24.0', whatsappToken: 'jeton', whatsappNumeroId: '1111' };
+      await envoyerTexte(acces as never, 'whatsapp', '22961201852', 'Bonjour');
+      assert.deepEqual(destinataires, ['22961201852', '2290161201852']);
+    } finally {
+      globalThis.fetch = original;
+    }
   });
 });
