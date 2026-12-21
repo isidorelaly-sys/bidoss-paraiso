@@ -92,12 +92,8 @@ sa propre connexion (`/login`) expire, refaites `/login` avant de continuer.
 ### 4. WhatsApp
 
 1. **WhatsApp > Configuration de l'API** : ajoutez le numéro **+229 01 54 88 88 81**.
-   - ⚠️ Un numéro déjà actif dans l'application WhatsApp ou WhatsApp Business ne peut pas
-     être branché à l'API tel quel. Si Meta propose la **coexistence** pendant l'inscription
-     (garder WhatsApp Business sur le téléphone), choisissez-la : vous verrez toutes les
-     conversations sur votre téléphone, et l'agent se mettra en pause quand vous répondez.
-     Sinon, il faut retirer le numéro de l'application (sauvegardez les discussions avant)
-     ou utiliser un autre numéro pour l'agent.
+   Ce numéro est déjà actif sur WhatsApp : lisez d'abord
+   [« Le numéro est déjà actif sur WhatsApp »](#le-numéro-est-déjà-actif-sur-whatsapp) plus bas.
 2. Notez l'**ID du numéro de téléphone** → `WHATSAPP_PHONE_NUMBER_ID` dans `wrangler.toml`.
 3. Créez un **jeton permanent** : Paramètres Business → **Utilisateurs système** → ajoutez-en un
    (rôle administrateur) → assignez-lui l'app et le compte WhatsApp → **Générer un jeton**
@@ -158,6 +154,49 @@ Sans ce modèle, une alerte n'arrive que si vous avez écrit au numéro de l'age
 dernières 24 h. **WhatsApp Manager > Modèles > Créer** : catégorie **Utilité**, nom
 `alerte_agent`, langue **Français**, corps « Alerte de l'agent IA : {{1}} ». Une fois le modèle
 approuvé, mettez `ALERTE_MODELE = "alerte_agent"` dans `wrangler.toml`, puis `npm run deploy`.
+
+## Le numéro est déjà actif sur WhatsApp
+
+Le 01 54 88 88 81 fonctionne aujourd'hui dans une application WhatsApp sur un téléphone. Avec une
+app Meta à vous (le parcours de ce guide), Meta **n'accepte pas** un numéro encore installé dans
+une application : son parcours « Ajouter un numéro » ne permet pas la coexistence. Trois options :
+
+| | Option A : coexistence via un partenaire | Option B : tout passer sur l'API | Option C : un autre numéro pour l'agent |
+|---|---|---|---|
+| Le 01 54 88 88 81 sur votre téléphone | Reste dans WhatsApp Business | Disparaît du téléphone | Reste sur le téléphone, sans agent |
+| Qui répond aux clients | L'agent, et vous depuis le téléphone quand vous voulez | L'agent ; vous via les alertes et `#dire` | L'agent sur le nouveau numéro ; vous sur l'ancien |
+| Pause automatique quand vous répondez | Oui | Oui (avec `#dire`) | Sans objet |
+| Code de l'agent | À adapter selon le partenaire | Prêt tel quel | Prêt tel quel |
+| Coût en plus | Abonnement du partenaire | Aucun | Une deuxième ligne ; affiches et site à mettre à jour |
+
+**Option A : coexistence.** Elle passe par l'inscription intégrée (« Embedded Signup ») d'un
+partenaire officiel de Meta (Solution Partner ou Tech Provider) qui propose la coexistence.
+Conditions connues :
+- le numéro doit être dans **WhatsApp Business** (pas WhatsApp classique), version 2.24.17 ou plus
+  récente ; ne le désinscrivez pas de l'application avant l'inscription ;
+- vous confirmez la connexion depuis l'application, et vos discussions récentes peuvent être
+  synchronisées ;
+- les messages envoyés depuis l'application restent gratuits ; le débit est plafonné à 20 messages par seconde ;
+- selon certains partenaires, il faut ouvrir l'application au moins tous les 13 jours ;
+- la disponibilité pour le Bénin est à vérifier auprès du partenaire choisi.
+
+Si le compte WhatsApp créé reste dans votre portefeuille Business et que votre app peut s'y abonner
+avec un jeton d'utilisateur système, le code fonctionne sans changement. Si le partenaire impose sa
+propre API, il faudra adapter `src/meta.ts` (adresse et en-tête d'authentification). Pensez à abonner
+le champ **smb_message_echoes** : c'est lui qui met l'agent en pause quand vous répondez depuis le
+téléphone. Désactivez aussi le **message d'accueil** et le **message d'absence** de WhatsApp
+Business : sinon le client reçoit deux réponses et l'agent se met en pause tout seul. Au premier
+essai, vérifiez que l'agent répond encore après sa première réponse.
+
+**Option B : tout passer sur l'API.** Sauvegardez les discussions, supprimez le compte WhatsApp du
+téléphone (Paramètres > Compte > Supprimer mon compte), attendez quelques minutes, puis ajoutez le
+numéro à l'étape 4. Vous suivez ensuite les clients depuis votre **WhatsApp personnel** (un autre
+numéro, celui de `ALERTE_WHATSAPP`) : vous y recevez les alertes, les messages transférés pendant
+une pause, et vous répondez avec `#dire`.
+
+**Option C : un autre numéro.** Prenez une nouvelle ligne pour l'agent et gardez le 01 54 88 88 81
+sur le téléphone. Il faudra changer le numéro sur le site (`src/content/textes.ts`) et sur les
+affiches. Vous pouvez aussi commencer par **Messenger seulement** et brancher WhatsApp plus tard.
 
 ## Coûts (estimation)
 
