@@ -1,0 +1,52 @@
+# Agent IA BIDOSS PARAISO : WhatsApp + Messenger
+# Mise en ligne : npx wrangler deploy (voir README.md)
+name = "bidoss-agent-ia"
+main = "src/index.ts"
+compatibility_date = "2026-12-01"
+compatibility_flags = ["nodejs_compat"]
+
+# Une « boîte » par client (historique, ordre des messages) + le fichier des prospects.
+[[durable_objects.bindings]]
+name = "CONVERSATIONS"
+class_name = "ConversationClient"
+
+[[durable_objects.bindings]]
+name = "REGISTRE"
+class_name = "Registre"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["ConversationClient", "Registre"]
+
+# Transcription des messages vocaux (Whisper, Workers AI). Retirez ces deux lignes pour la désactiver.
+[ai]
+binding = "AI"
+
+[observability]
+enabled = true
+
+# Réglages non secrets. Les secrets se mettent avec : npx wrangler secret put NOM
+[vars]
+# Identifiant du numéro WhatsApp (Meta > WhatsApp > Configuration de l'API)
+WHATSAPP_PHONE_NUMBER_ID = ""
+# Identifiant de l'application Meta (sert à reconnaître les messages envoyés par l'agent sur Messenger)
+META_APP_ID = ""
+# Votre WhatsApp personnel, pour les alertes et les commandes (#aide). Format : 229XXXXXXXXXX
+ALERTE_WHATSAPP = ""
+# Nom d'un modèle WhatsApp approuvé, utilisé quand la fenêtre de 24 h est fermée (facultatif)
+ALERTE_MODELE = ""
+ALERTE_MODELE_LANGUE = "fr"
+NOM_RESPONSABLE = "Isidore"
+# Modèle Claude : claude-sonnet-5-6 (bon équilibre), claude-haiku-5-5 (le moins cher), claude-opus-5-5 (le plus fin)
+MODELE = "claude-sonnet-5-6"
+# low = rapide et économique (conseillé pour discuter) ; medium ou high = plus réfléchi
+EFFORT = "low"
+# Secours gratuit (Workers AI) quand le crédit Claude est épuisé. Laisser vide pour le désactiver.
+MODELE_SECOURS = "@cf/mistralai/mistral-small-3.1-24b-instruct"
+GRAPH_VERSION = "v24.0"
+# Durée de la pause de l'agent quand un humain reprend une conversation
+PAUSE_HEURES = "12"
+# Attente avant de répondre, pour regrouper les messages envoyés d'affilée
+DELAI_REGROUPEMENT_MS = "2500"
+# Mettre "non" pour couper l'agent (les messages vous sont alors transférés)
+AGENT_ACTIF = "oui"

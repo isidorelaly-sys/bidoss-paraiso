@@ -1,0 +1,62 @@
+/**
+ * Le fichier des prospects (une seule « boîte » pour toute l'agence).
+ * Un client = une fiche : s'il précise sa demande, la fiche est complétée.
+ */
+import type { Prospect } from './types.ts';
+import type { Stockage } from './traitement.ts';
+
+export interface StockageListable extends Stockage {
+  list<T>(options: { prefix: string }): Promise<Map<string, T>>;
+}
+
+export interface FicheProspect extends Prospect {
+  creeLe: number;
+}
+
+export async function ajouterProspect(s: StockageListable, p: Prospect): Promise<FicheProspect> {
+  const cle = `prospect:${p.canal}:${p.idClient}`;
+  const ancienne = await s.get<FicheProspect>(cle);
+  const garder = (nouveau: string, ancien?: string) => nouveau || ancien || '';
+  const fiche: FicheProspect = ancienne
+    ? {
+        ...ancienne,
+        ...p,
+        nom: garder(p.nom, ancienne.nom),
+        entreprise: garder(p.entreprise, ancienne.entreprise),
+        activite: garder(p.activite, ancienne.activite),
+        ville: garder(p.ville, ancienne.ville),
+        resume: garder(p.resume, ancienne.resume),
+        aDejaUnLogo: p.aDejaUnLogo !== 'inconnu' ? p.aDejaUnLogo : ancienne.aDejaUnLogo,
+        services: [...new Set([...ancienne.services, ...p.services])],
+        creeLe: ancienne.creeLe,
+      }
+    : { ...p, creeLe: p.date };
+  await s.put(cle, fiche);
+  return fiche;
+}
+
+/** Les prospects, du plus récent au plus ancien. */
+export async function listerProspects(s: StockageListable, limite = 500): Promise<FicheProspect[]> {
+  const toutes = await s.list<FicheProspect>({ prefix: 'prospect:' });
+  return [...toutes.values()].sort((a, b) => b.date - a.date).slice(0, limite);
+}
+
+// ---------------------------------------------------------------------------
+// Alertes en attente : celles que WhatsApp a refusées parce que le responsable
+// n'avait pas écrit au numéro de l'agence depuis plus de 24 h.
+// ---------------------------------------------------------------------------
+
+const ALERTES_GARDEES = 50;
+
+export async function garderAlerte(s: StockageListable, texte: string, date: number): Promise<void> {
+  await s.put(`alerte:${String(date).padStart(15, '0')}:${Math.random().toString(36).slice(2, 8)}`, texte);
+  const cles = [...(await s.list<string>({ prefix: 'alerte:' })).keys()].sort();
+  for (const cle of cles.slice(0, Math.max(0, cles.length - ALERTES_GARDEES))) await s.delete(cle);
+}
+
+/** Rend les alertes gardées, de la plus ancienne à la plus récente, et les efface. */
+export async function viderAlertes(s: StockageListable): Promise<string[]> {
+  const alertes = [...(await s.list<string>({ prefix: 'alerte:' })).entries()].sort(([a], [b]) => a.localeCompare(b));
+  for (const [cle] of alertes) await s.delete(cle);
+  return alertes.map(([, texte]) => texte);
+}
