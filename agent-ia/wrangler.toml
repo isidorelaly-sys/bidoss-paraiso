@@ -1,9 +1,11 @@
 # Agent IA BIDOSS PARAISO : WhatsApp + Messenger
-# Mise en ligne : npx wrangler deploy (voir README.md)
+# Mise en ligne : npm run deploy (voir README.md)
 name = "bidoss-agent-ia"
 main = "src/index.ts"
 compatibility_date = "2026-12-01"
 compatibility_flags = ["nodejs_compat"]
+# Un nouveau déploiement garde les variables saisies dans le tableau de bord Cloudflare.
+keep_vars = true
 
 # Une « boîte » par client (historique, ordre des messages) + le fichier des prospects.
 [[durable_objects.bindings]]
@@ -25,14 +27,14 @@ binding = "AI"
 [observability]
 enabled = true
 
-# Réglages non secrets. Les secrets se mettent avec : npx wrangler secret put NOM
+# Les réglages propres à votre compte se mettent dans le tableau de bord Cloudflare
+# (Workers & Pages > bidoss-agent-ia > Settings > Variables and Secrets), pas ici :
+# ce dépôt est public. Secrets : ANTHROPIC_API_KEY, META_APP_SECRET, META_VERIFY_TOKEN,
+# WHATSAPP_TOKEN, MESSENGER_PAGE_TOKEN, ADMIN_TOKEN. Textes : WHATSAPP_PHONE_NUMBER_ID,
+# META_APP_ID, ALERTE_WHATSAPP (votre WhatsApp personnel, format 229XXXXXXXXXX).
+
+# Réglages non secrets, communs à tous.
 [vars]
-# Identifiant du numéro WhatsApp (Meta > WhatsApp > Configuration de l'API)
-WHATSAPP_PHONE_NUMBER_ID = ""
-# Identifiant de l'application Meta (sert à reconnaître les messages envoyés par l'agent sur Messenger)
-META_APP_ID = ""
-# Votre WhatsApp personnel, pour les alertes et les commandes (#aide). Format : 229XXXXXXXXXX
-ALERTE_WHATSAPP = ""
 # Nom d'un modèle WhatsApp approuvé, utilisé quand la fenêtre de 24 h est fermée (facultatif)
 ALERTE_MODELE = ""
 ALERTE_MODELE_LANGUE = "fr"

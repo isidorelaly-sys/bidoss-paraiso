@@ -125,7 +125,7 @@ sa propre connexion (`/login`) expire, refaites `/login` avant de continuer.
    Ce numéro est déjà actif dans WhatsApp Business : suivez d'abord l'**option B** de
    [« Le numéro est déjà actif sur WhatsApp »](#le-numéro-est-déjà-actif-sur-whatsapp) plus bas
    (sauvegarde, puis suppression du compte dans l'application).
-2. Notez l'**ID du numéro de téléphone** → `WHATSAPP_PHONE_NUMBER_ID` dans `wrangler.toml`.
+2. Notez l'**ID du numéro de téléphone** : c'est `WHATSAPP_PHONE_NUMBER_ID` (étape 7).
 3. Créez un **jeton permanent** : Paramètres Business → **Utilisateurs système** → ajoutez-en un
    (rôle administrateur) → assignez-lui l'app et le compte WhatsApp → **Générer un jeton**
    (expiration : jamais) avec les autorisations `whatsapp_business_messaging` et
@@ -170,21 +170,31 @@ Pour voir ce que répondrait le secours, envoyez depuis votre WhatsApp personnel
 
 ### 7. Déployer sur Cloudflare
 
-Remplissez la section `[vars]` de `wrangler.toml` : `WHATSAPP_PHONE_NUMBER_ID`, `META_APP_ID`
-et `ALERTE_WHATSAPP` (votre WhatsApp personnel au format `229XXXXXXXXXX`). Ensuite :
+Le Worker se déploie avec `npx wrangler login` puis `npm run deploy`. Claude Code peut aussi le
+déployer pour vous dans une session de ce dépôt, avec un jeton API Cloudflare créé avec le modèle
+« Edit Cloudflare Workers ». L'adresse du Worker ressemble à
+`https://bidoss-agent-ia.<sous-domaine>.workers.dev`.
 
-```bash
-npx wrangler login
-npx wrangler secret put ANTHROPIC_API_KEY
-npx wrangler secret put META_APP_SECRET
-npx wrangler secret put META_VERIFY_TOKEN     # une longue phrase de votre choix
-npx wrangler secret put WHATSAPP_TOKEN
-npx wrangler secret put MESSENGER_PAGE_TOKEN
-npx wrangler secret put ADMIN_TOKEN           # mot de passe de la page /prospects
-npm run deploy
-```
+Ensuite, saisissez vos valeurs dans le tableau de bord Cloudflare, sans terminal :
+**Workers & Pages** → **bidoss-agent-ia** → **Settings** → **Variables and Secrets** → **Add**.
 
-Wrangler affiche l'adresse du Worker, par exemple `https://bidoss-agent-ia.<compte>.workers.dev`.
+| Nom | Type | Valeur |
+|---|---|---|
+| `ANTHROPIC_API_KEY` | Secret | Clé de l'étape 6 |
+| `META_APP_SECRET` | Secret | Clé secrète de l'app (étape 3) |
+| `META_VERIFY_TOKEN` | Secret | Une longue phrase de votre choix ; elle resservira à l'étape 8 |
+| `WHATSAPP_TOKEN` | Secret | Jeton permanent (étape 4) |
+| `MESSENGER_PAGE_TOKEN` | Secret | Jeton de la page (étape 5) |
+| `ADMIN_TOKEN` | Secret | Mot de passe de la page `/prospects` |
+| `WHATSAPP_PHONE_NUMBER_ID` | Text | ID du numéro (étape 4) |
+| `META_APP_ID` | Text | ID de l'app (étape 3) |
+| `ALERTE_WHATSAPP` | Text | Votre WhatsApp personnel, au format `229XXXXXXXXXX` |
+
+Enregistrez : le Worker redémarre avec ces valeurs. Grâce à `keep_vars = true` dans
+`wrangler.toml`, les déploiements suivants les gardent. Ne les écrivez pas dans `wrangler.toml` :
+ce dépôt est public.
+
+Avec un terminal, les secrets peuvent aussi se mettre avec `npx wrangler secret put NOM`.
 
 ### 8. Brancher les webhooks Meta
 
@@ -294,15 +304,15 @@ Essayez `"medium"` si les réponses vous semblent trop rapides.
 
 | Nom | Où | Rôle |
 |---|---|---|
-| `ANTHROPIC_API_KEY` | secret | Clé API Claude |
-| `META_APP_SECRET` | secret | Vérifie que les messages viennent bien de Meta |
-| `META_VERIFY_TOKEN` | secret | Phrase choisie pour valider l'adresse du webhook |
-| `WHATSAPP_TOKEN` | secret | Jeton permanent de l'utilisateur système |
-| `MESSENGER_PAGE_TOKEN` | secret | Jeton de la page Facebook |
-| `ADMIN_TOKEN` | secret | Mot de passe de la page `/prospects` |
-| `WHATSAPP_PHONE_NUMBER_ID` | wrangler.toml | ID du numéro WhatsApp de l'agence |
-| `META_APP_ID` | wrangler.toml | Reconnaît les messages Messenger envoyés par l'agent |
-| `ALERTE_WHATSAPP` | wrangler.toml | Votre WhatsApp personnel (alertes et commandes) |
+| `ANTHROPIC_API_KEY` | tableau de bord (secret) | Clé API Claude |
+| `META_APP_SECRET` | tableau de bord (secret) | Vérifie que les messages viennent bien de Meta |
+| `META_VERIFY_TOKEN` | tableau de bord (secret) | Phrase choisie pour valider l'adresse du webhook |
+| `WHATSAPP_TOKEN` | tableau de bord (secret) | Jeton permanent de l'utilisateur système |
+| `MESSENGER_PAGE_TOKEN` | tableau de bord (secret) | Jeton de la page Facebook |
+| `ADMIN_TOKEN` | tableau de bord (secret) | Mot de passe de la page `/prospects` |
+| `WHATSAPP_PHONE_NUMBER_ID` | tableau de bord (texte) | ID du numéro WhatsApp de l'agence |
+| `META_APP_ID` | tableau de bord (texte) | Reconnaît les messages Messenger envoyés par l'agent |
+| `ALERTE_WHATSAPP` | tableau de bord (texte) | Votre WhatsApp personnel (alertes et commandes) |
 | `ALERTE_MODELE`, `ALERTE_MODELE_LANGUE` | wrangler.toml | Modèle d’alerte approuvé, facultatif et payant (voir étape 10) |
 | `NOM_RESPONSABLE` | wrangler.toml | Prénom utilisé par l'agent (« Isidore ») |
 | `MODELE`, `EFFORT` | wrangler.toml | Modèle Claude et profondeur de réflexion |
