@@ -66,7 +66,7 @@ const DEPART: Record<Service, Pick<Offre, 'prix' | 'delai' | 'inclus'>> = {
   fiche_google: {
     prix: 'à partir de 10 000 F',
     delai: '2 à 3 jours',
-    inclus: 'création ou reprise de la fiche, catégories, horaires, photos, lien WhatsApp',
+    inclus: 'création ou reprise de la fiche, catégories, horaires, photos, lien WhatsApp ; paiement après la livraison',
   },
   reseaux_sociaux: {
     prix: 'à partir de 25 000 F par mois',
@@ -88,7 +88,8 @@ const DEPART: Record<Service, Pick<Offre, 'prix' | 'delai' | 'inclus'>> = {
 export function catalogueDeDepart(): Catalogue {
   return {
     offres: SERVICES_CATALOGUE.map((service) => ({ service, nom: NOMS[service], ...DEPART[service], actif: true })),
-    paiement: '50 % à la commande, le solde à la livraison, par Mobile Money ou virement',
+    paiement:
+      'Fiche Google : paiement après la livraison (la fiche est créée et mise en ligne d’abord, le client paie ensuite). Autres services : 50 % à la commande, le solde à la livraison. Par Mobile Money ou virement.',
     conditions: 'Tarifs spéciaux de la période des fêtes. Devis gratuit. Le prix exact dépend du projet.',
     majLe: 0,
   };

@@ -57,6 +57,7 @@ describe('offres et tarifs', () => {
     assert.match(c.offres.find((o) => o.service === 'site_web')!.prix, /site vitrine complet à partir de 115 000 F/);
     assert.match(c.offres.find((o) => o.service === 'logo')!.prix, /logo à partir de 5 000 F ; identité visuelle complète .* à partir de 20 000 F/);
     assert.match(decrireCatalogue(c), /Tarifs spéciaux de la période des fêtes/);
+    assert.match(decrireCatalogue(c), /Fiche Google : paiement après la livraison/);
   });
 
   it('Claude reçoit le catalogue, le secours gratuit jamais', () => {
