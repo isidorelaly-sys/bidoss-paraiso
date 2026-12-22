@@ -25,6 +25,8 @@ export interface Env {
   WHATSAPP_PHONE_NUMBER_ID?: string;
   META_APP_ID?: string;
   ALERTE_WHATSAPP?: string;
+  /** Clé de l'API Google Maps (Places), facultative : source de prospects en plus d'OpenStreetMap. */
+  GOOGLE_PLACES_KEY?: string;
   ALERTE_MODELE?: string;
   ALERTE_MODELE_LANGUE?: string;
   NOM_RESPONSABLE?: string;

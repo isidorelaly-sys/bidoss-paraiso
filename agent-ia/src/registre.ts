@@ -130,8 +130,14 @@ export async function listerConversations(s: StockageListable, limite = 200, mai
 /** Ajoute les nouvelles cibles ; celles déjà connues gardent leur statut et leur note. */
 export async function ajouterCibles(s: StockageListable, cibles: Cible[], maintenant = Date.now()): Promise<{ nouvelles: number; total: number }> {
   let nouvelles = 0;
+  // Une même entreprise peut venir de plusieurs sources : on la reconnaît à son téléphone.
+  const telephones = new Map<string, string>();
+  for (const [cle, c] of await s.list<Cible>({ prefix: 'cible:' })) if (c.telephone) telephones.set(c.telephone, cle);
   for (const c of cibles) {
     const cle = `cible:${c.id}`;
+    const doublon = c.telephone ? telephones.get(c.telephone) : undefined;
+    if (doublon && doublon !== cle) continue;
+    if (c.telephone) telephones.set(c.telephone, cle);
     const ancienne = await s.get<Cible>(cle);
     if (ancienne) {
       // Coordonnées et téléphone peuvent avoir été complétés sur la carte depuis.
@@ -170,4 +176,20 @@ export async function modifierCible(
 
 export async function lireCible(s: StockageListable, id: string): Promise<Cible | undefined> {
   return s.get<Cible>(`cible:${id}`);
+}
+
+// ---------------------------------------------------------------------------
+// Compteur mensuel des requêtes Google Maps (pour rester dans la limite gratuite)
+// ---------------------------------------------------------------------------
+
+const moisDe = (ms: number) => new Date(ms).toISOString().slice(0, 7);
+
+export async function requetesGoogleRestantes(s: StockageListable, plafond: number, maintenant = Date.now()): Promise<number> {
+  const faites = (await s.get<number>(`google:${moisDe(maintenant)}`)) ?? 0;
+  return Math.max(0, plafond - faites);
+}
+
+export async function compterRequetesGoogle(s: StockageListable, n: number, maintenant = Date.now()): Promise<void> {
+  const cle = `google:${moisDe(maintenant)}`;
+  await s.put(cle, ((await s.get<number>(cle)) ?? 0) + n);
 }
