@@ -82,6 +82,8 @@ conversations et répondre vous-même, ouvrez sur votre téléphone ou votre PC
 - Texte seulement pour l'instant (pas de photos ni d'appels).
 - Une conversation apparaît dans la liste dès son prochain message (celles d'avant la
   mise en service de la boîte n'y figurent qu'après un nouvel échange).
+- Après 5 mots de passe faux, la connexion est bloquée 15 minutes pour cet appareil.
+- Le bouton **Prospects** ouvre la liste des prospects (et son export pour Excel).
 
 ## Vos commandes WhatsApp
 
@@ -104,7 +106,7 @@ Pour un client Messenger, la référence ressemble à `m:1234567890`. Elle figur
 Quand vous répondez depuis la boîte de réception de la page Facebook, l'agent le voit et
 se met en pause tout seul (12 h par défaut).
 
-**Liste des prospects** : `https://<votre-worker>.workers.dev/prospects?cle=VOTRE_ADMIN_TOKEN`.
+**Liste des prospects** : `https://<votre-worker>.workers.dev/boite/prospects` (même mot de passe que la boîte de réception).
 Le bouton « Télécharger pour Excel » donne un fichier CSV.
 
 ## Mise en ligne, étape par étape
@@ -204,7 +206,7 @@ Ensuite, saisissez vos valeurs dans le tableau de bord Cloudflare, sans terminal
 | `META_VERIFY_TOKEN` | Secret | Une longue phrase de votre choix ; elle resservira à l'étape 8 |
 | `WHATSAPP_TOKEN` | Secret | Jeton permanent (étape 4) |
 | `MESSENGER_PAGE_TOKEN` | Secret | Jeton de la page (étape 5) |
-| `ADMIN_TOKEN` | Secret | Mot de passe de la page `/prospects` |
+| `ADMIN_TOKEN` | Secret | Mot de passe de la boîte de réception `/boite` (et des prospects) |
 | `WHATSAPP_PHONE_NUMBER_ID` | Text | ID du numéro (étape 4) |
 | `META_APP_ID` | Text | ID de l'app (étape 3) |
 | `ALERTE_WHATSAPP` | Text | Votre WhatsApp personnel, au format `229XXXXXXXXXX` |
@@ -328,7 +330,7 @@ Essayez `"medium"` si les réponses vous semblent trop rapides.
 | `META_VERIFY_TOKEN` | tableau de bord (secret) | Phrase choisie pour valider l'adresse du webhook |
 | `WHATSAPP_TOKEN` | tableau de bord (secret) | Jeton permanent de l'utilisateur système |
 | `MESSENGER_PAGE_TOKEN` | tableau de bord (secret) | Jeton de la page Facebook |
-| `ADMIN_TOKEN` | tableau de bord (secret) | Mot de passe de la page `/prospects` |
+| `ADMIN_TOKEN` | tableau de bord (secret) | Mot de passe de la boîte de réception `/boite` (et des prospects) |
 | `WHATSAPP_PHONE_NUMBER_ID` | tableau de bord (texte) | ID du numéro WhatsApp de l'agence |
 | `META_APP_ID` | tableau de bord (texte) | Reconnaît les messages Messenger envoyés par l'agent |
 | `ALERTE_WHATSAPP` | tableau de bord (texte) | Votre WhatsApp personnel (alertes et commandes) |
@@ -343,7 +345,8 @@ Essayez `"medium"` si les réponses vous semblent trop rapides.
 
 ## Données personnelles
 
-L'historique de chaque client (ses 200 derniers messages) et les fiches prospects sont stockés
+L'historique de chaque client (ses 200 derniers messages) et les fiches prospects sont supprimés
+automatiquement après 3 ans sans nouveau message, comme l'annonce la politique de confidentialité. Ils sont stockés
 chez Cloudflare. Les messages sont envoyés à Anthropic pour rédiger les réponses. Pensez à le
 mentionner dans la phrase « données personnelles » des mentions légales du site (point 16 de
 `CONTENU_A_FOURNIR.md`).

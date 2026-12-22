@@ -118,13 +118,13 @@ ${entete}<main>${corps}</main></body></html>`;
   });
 }
 
-export function pageConnexion(erreur = false, nonConfigure = false): Response {
+export function pageConnexion(erreur = false, nonConfigure = false, bloque = false): Response {
   const corps = nonConfigure
     ? `<div class="connexion"><h2>Boîte de réception</h2><p>Aucun mot de passe n'est réglé. Ajoutez un secret <strong>ADMIN_TOKEN</strong> dans les réglages du Worker sur Cloudflare (Variables et secrets), puis revenez ici.</p></div>`
     : `<form class="connexion" method="post" action="/boite/connexion">
   <h2>Boîte de réception</h2>
   <p>BIDOSS PARAISO · agent IA</p>
-  ${erreur ? '<p class="info alerte">Mot de passe incorrect.</p>' : ''}
+  ${bloque ? '<p class="info alerte">Trop d’essais ratés : réessayez dans 15 minutes.</p>' : erreur ? '<p class="info alerte">Mot de passe incorrect.</p>' : ''}
   <input type="password" name="cle" placeholder="Mot de passe" autocomplete="current-password" required autofocus>
   <button class="bouton" type="submit">Ouvrir</button>
 </form>`;
@@ -142,7 +142,7 @@ export function pageListe(conversations: ResumeConversation[], maintenant: numbe
 </a>`;
     })
     .join('\n');
-  const entete = `<header><h1>Conversations (${conversations.length})</h1><a href="/boite">Actualiser</a><form method="post" action="/boite/deconnexion" style="margin:0"><button type="submit">Quitter</button></form></header>`;
+  const entete = `<header><h1>Conversations (${conversations.length})</h1><a href="/boite/prospects">Prospects</a><a href="/boite">Actualiser</a><form method="post" action="/boite/deconnexion" style="margin:0"><button type="submit">Quitter</button></form></header>`;
   const corps = conversations.length
     ? `<div class="liste">${lignes}</div>`
     : '<p class="info">Aucune conversation pour l’instant. Elles apparaîtront ici dès le prochain message reçu.</p>';

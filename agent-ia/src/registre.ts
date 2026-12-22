@@ -35,10 +35,52 @@ export async function ajouterProspect(s: StockageListable, p: Prospect): Promise
   return fiche;
 }
 
-/** Les prospects, du plus récent au plus ancien. */
-export async function listerProspects(s: StockageListable, limite = 500): Promise<FicheProspect[]> {
+/** Conversations et fiches sans nouvelle activité depuis 3 ans : supprimées (politique de confidentialité). */
+export const CONSERVATION_MS = 3 * 365 * 24 * 3600_000;
+
+/** Les prospects, du plus récent au plus ancien (les fiches de plus de 3 ans sont supprimées au passage). */
+export async function listerProspects(s: StockageListable, limite = 500, maintenant = Date.now()): Promise<FicheProspect[]> {
   const toutes = await s.list<FicheProspect>({ prefix: 'prospect:' });
-  return [...toutes.values()].sort((a, b) => b.date - a.date).slice(0, limite);
+  const gardees: FicheProspect[] = [];
+  for (const [cle, f] of toutes) {
+    if (maintenant - f.date > CONSERVATION_MS) await s.delete(cle);
+    else gardees.push(f);
+  }
+  return gardees.sort((a, b) => b.date - a.date).slice(0, limite);
+}
+
+/** Efface tout ce que le registre garde sur un client (résumé de conversation et fiche prospect). */
+export async function oublierClient(s: StockageListable, canal: string, idClient: string): Promise<void> {
+  await s.delete(`conv:${canal}:${idClient}`);
+  await s.delete(`prospect:${canal}:${idClient}`);
+}
+
+// ---------------------------------------------------------------------------
+// Connexion à la boîte de réception : blocage après plusieurs mots de passe faux.
+// ---------------------------------------------------------------------------
+
+export const ECHECS_MAX = 5;
+export const BLOCAGE_MS = 15 * 60_000;
+
+interface Echecs {
+  n: number;
+  debut: number;
+}
+
+/** Vrai si cette adresse a fait trop d'essais ratés dans les 15 dernières minutes. */
+export async function connexionBloquee(s: StockageListable, ip: string, maintenant = Date.now()): Promise<boolean> {
+  const e = await s.get<Echecs>(`echecs:${ip}`);
+  return !!e && maintenant - e.debut < BLOCAGE_MS && e.n >= ECHECS_MAX;
+}
+
+export async function noterEchecConnexion(s: StockageListable, ip: string, maintenant = Date.now()): Promise<void> {
+  const e = await s.get<Echecs>(`echecs:${ip}`);
+  const frais = !e || maintenant - e.debut >= BLOCAGE_MS;
+  await s.put(`echecs:${ip}`, frais ? { n: 1, debut: maintenant } : { n: e.n + 1, debut: e.debut });
+}
+
+export async function effacerEchecsConnexion(s: StockageListable, ip: string): Promise<void> {
+  await s.delete(`echecs:${ip}`);
 }
 
 // ---------------------------------------------------------------------------
@@ -69,8 +111,13 @@ export async function indexerConversation(s: StockageListable, r: ResumeConversa
   await s.put(`conv:${r.canal}:${r.idClient}`, r);
 }
 
-/** Les conversations, de la plus récente à la plus ancienne. */
-export async function listerConversations(s: StockageListable, limite = 200): Promise<ResumeConversation[]> {
+/** Les conversations, de la plus récente à la plus ancienne (celles de plus de 3 ans sont retirées). */
+export async function listerConversations(s: StockageListable, limite = 200, maintenant = Date.now()): Promise<ResumeConversation[]> {
   const toutes = await s.list<ResumeConversation>({ prefix: 'conv:' });
-  return [...toutes.values()].sort((a, b) => b.majLe - a.majLe).slice(0, limite);
+  const gardees: ResumeConversation[] = [];
+  for (const [cle, r] of toutes) {
+    if (maintenant - r.majLe > CONSERVATION_MS) await s.delete(cle);
+    else gardees.push(r);
+  }
+  return gardees.sort((a, b) => b.majLe - a.majLe).slice(0, limite);
 }

@@ -354,7 +354,7 @@ describe('fichier des prospects', () => {
     await ajouterProspect(s, p({ nom: 'Kofi', services: ['logo'], date: 1 }));
     await ajouterProspect(s, p({ idClient: 'B', nom: 'Awa', date: 2 }));
     await ajouterProspect(s, p({ ville: 'Cotonou', services: ['site_web'], aDejaUnLogo: 'non', date: 3 }));
-    const liste = await listerProspects(s);
+    const liste = await listerProspects(s, 500, 10);
     assert.deepEqual(liste.map((x) => x.nom), ['Kofi', 'Awa']);
     assert.deepEqual(liste[0]!.services, ['logo', 'site_web']);
     assert.equal(liste[0]!.ville, 'Cotonou');
