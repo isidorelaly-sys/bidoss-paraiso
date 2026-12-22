@@ -169,24 +169,46 @@ export function lireOverpass(reponse: { elements?: ElementOsm[] }, maintenant: n
   return cibles;
 }
 
-/** Interroge OpenStreetMap (serveur Overpass public, gratuit). */
+/** Serveurs Overpass publics et gratuits, essayés dans l'ordre (le premier est souvent saturé). */
+export const SERVEURS_OVERPASS = [
+  'https://overpass.kumi.systems/api/interpreter',
+  'https://overpass-api.de/api/interpreter',
+  'https://overpass.private.coffee/api/interpreter',
+  'https://maps.mail.ru/osm/tools/overpass/api/interpreter',
+];
+
+/** Interroge OpenStreetMap ; en cas d'échec, l'erreur dit ce que chaque serveur a répondu. */
 export async function chercherCibles(maintenant: number, zone = ZONE_COTONOU): Promise<Cible[]> {
-  const serveurs = ['https://overpass-api.de/api/interpreter', 'https://overpass.kumi.systems/api/interpreter'];
-  let derniere: unknown;
-  for (const url of serveurs) {
+  const echecs: string[] = [];
+  const corps = `data=${encodeURIComponent(requeteOverpass(zone))}`;
+  for (const url of SERVEURS_OVERPASS) {
+    const hote = new URL(url).hostname;
     try {
       const rep = await fetch(url, {
         method: 'POST',
-        headers: { 'content-type': 'application/x-www-form-urlencoded', 'user-agent': 'BIDOSS-PARAISO-prospection/1.0' },
-        body: `data=${encodeURIComponent(requeteOverpass(zone))}`,
+        headers: {
+          'content-type': 'application/x-www-form-urlencoded',
+          accept: 'application/json',
+          'user-agent': 'BIDOSS-PARAISO-prospection/1.0 (+https://bidoss-paraiso.pages.dev)',
+        },
+        body: corps,
+        signal: AbortSignal.timeout(100_000),
       });
-      if (!rep.ok) throw new Error(`OpenStreetMap a répondu ${rep.status}`);
-      return lireOverpass((await rep.json()) as { elements?: ElementOsm[] }, maintenant);
+      const texte = await rep.text();
+      if (!rep.ok) {
+        echecs.push(`${hote} ${rep.status} ${texte.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 120)}`);
+        continue;
+      }
+      try {
+        return lireOverpass(JSON.parse(texte) as { elements?: ElementOsm[] }, maintenant);
+      } catch {
+        echecs.push(`${hote} réponse illisible (${texte.slice(0, 80)})`);
+      }
     } catch (e) {
-      derniere = e;
+      echecs.push(`${hote} ${(e as Error).name}: ${(e as Error).message}`);
     }
   }
-  throw derniere instanceof Error ? derniere : new Error('OpenStreetMap injoignable');
+  throw new Error(`OpenStreetMap injoignable : ${echecs.join(' | ')}`);
 }
 
 const ACCROCHES: Record<Secteur, string> = {

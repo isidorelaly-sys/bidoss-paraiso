@@ -388,7 +388,7 @@ async function chercherProspects(env: Env): Promise<string> {
     cibles.push(...carte);
     bilan.push(`carte : ${carte.length}`);
   } catch (e) {
-    console.error('Prospection, OpenStreetMap :', e);
+    console.error(`Prospection, OpenStreetMap : ${(e as Error).message}`);
     bilan.push('carte indisponible');
   }
 
