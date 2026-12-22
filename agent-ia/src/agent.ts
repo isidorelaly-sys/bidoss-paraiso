@@ -78,6 +78,8 @@ export interface ContexteTour {
   premierMessage: boolean;
   /** Cette personne a été contactée en prospection : ce qu'on lui a proposé. */
   prospection?: InfosProspection;
+  /** Offres et tarifs fixés par le responsable (bloc <catalogue>), s'il y en a. */
+  catalogue?: string;
 }
 
 /** Ce que l'agent doit savoir quand un prospect contacté répond. */
@@ -247,6 +249,7 @@ export function decrireContexte(c: ContexteTour, nomResponsable: string): string
     `- Prospect déjà enregistré : ${depuis(c.prospectLe)}.`,
     `- ${nomResponsable} déjà prévenu : ${depuis(c.responsablePrevenuLe)}.`,
     ...(c.prospection ? decrireProspection(c.prospection, nomResponsable) : []),
+    ...(c.catalogue ? [c.catalogue] : []),
   ].join('\n');
 }
 
