@@ -140,7 +140,7 @@ describe('historique et mise en forme', () => {
     );
     assert.deepEqual(m, [
       { role: 'user', content: 'Bonjour\n\nJe veux un site' },
-      { role: 'assistant', content: '(Message écrit par Isidore lui-même) Je vous appelle demain' },
+      { role: 'assistant', content: "(Message écrit par un membre de l'équipe) Je vous appelle demain" },
     ]);
   });
 
@@ -156,8 +156,11 @@ describe('consignes', () => {
     assert.match(c, /01 54 88 88 81/);
     assert.match(c, /bidoss-paraiso\.pages\.dev/);
     assert.match(c, /Fiche Google/);
-    assert.match(c, /tu ne peux annoncer que ceux du bloc <catalogue>/);
-    assert.match(c, /Sans catalogue, ou pour un service marqué « sur devis », ne donne aucun prix/);
+    assert.match(c, /donner tout de suite le prix « à partir de » et le délai du bloc <catalogue>/);
+    assert.match(c, /annonce ceux du bloc <catalogue> du contexte, tels qu'ils y sont écrits/);
+    assert.match(c, /Ne cite jamais de prénom ni de nom de membre de l'équipe/);
+    // Le prénom du responsable n'apparaît qu'une fois, dans la note qui interdit de le dire.
+    assert.equal(c.split('Isidore').length - 1, 1);
     assert.match(c, /Dixtri Textile/);
   });
   it('sont identiques à chaque appel (condition du cache)', () => {

@@ -36,21 +36,19 @@ export interface OptionsSecours extends DemandeSecours {
 const TOURS_MAX = 12;
 const LONGUEUR_MAX = 1200;
 
-function consignesSecours(nom: string): string {
+function consignesSecours(): string {
   return `<mode_secours>
-Tu remplaces l'assistant habituel pendant une courte panne. Tu n'as aucun outil : tu ne peux ni enregistrer la demande ni prévenir ${nom} toi-même, mais ${nom} reçoit déjà une copie de cette conversation.
-- Réponds en 1 à 3 phrases courtes.
-- N'écris jamais de montant, de prix, de tarif, de fourchette, de durée ni de délai, sous aucune forme.
-- Si la personne décrit un besoin, remercie-la, pose au plus une question utile (nom, entreprise, activité ou ville) et dis que ${nom} lui répond ici même dès que possible.
-- En cas de doute, dis simplement que ${nom} lui répondra ici même.
+Tu réponds pendant que l'assistant principal est indisponible. Tu n'as aucun outil, mais l'équipe reçoit déjà une copie de cette conversation.
+- Réponds en 1 à 3 phrases courtes, avec énergie, et termine par une question qui fait avancer.
+- Si la personne parle d'un service présent dans le bloc <catalogue>, donne son prix et son délai exactement comme ils y sont écrits, et précise que le devis gratuit fixe le prix exact. N'écris aucun autre montant, aucune autre durée.
+- Ne cite jamais de prénom ni de nom de membre de l'équipe : parle en ton nom (« je ») ou au nom de BIDOSS PARAISO.
+- Si la personne décrit un besoin, pose au plus une question utile (nom, entreprise, activité ou ville) et dis que tu prépares sa demande et que tu reviens vers elle ici même.
 </mode_secours>`;
 }
 
 /** Construit la conversation au format des modèles de Workers AI (texte seulement). */
 export function messagesSecours(o: Omit<OptionsSecours, 'lancer' | 'modele'>): MessageSecours[] {
-  // Pas de tarifs pour le secours : il n'en donne jamais (filtre plus bas).
-  const { catalogue: _sansTarifs, ...contexte } = o.contexte;
-  const systeme = [o.consignes, consignesSecours(o.nomResponsable), decrireContexte(contexte, o.nomResponsable)].join('\n\n');
+  const systeme = [o.consignes, consignesSecours(), decrireContexte(o.contexte, o.nomResponsable)].join('\n\n');
   const messages: MessageSecours[] = [{ role: 'system', content: systeme }];
   for (const m of versMessagesApi(o.historique.slice(-TOURS_MAX), o.nomResponsable)) {
     if (typeof m.content === 'string' && (m.role === 'user' || m.role === 'assistant')) {
@@ -72,13 +70,24 @@ const MONTANT = /\d[\d\s.,]*\s*(?:f\b|fr\b|fcfa|cfa|xof|francs?|€|euros?|\$|do
 const DELAI = /\d+\s*(?:h\b|heures?|jours?|semaines?|mois|minutes?|min\b)/i;
 const MONNAIE = /\b(?:fcfa|xof|cfa)\b/i;
 
+/** Les nombres d'un texte, sans espaces ni séparateurs : « 115 000 F » donne « 115000 ». */
+function nombres(t: string): string[] {
+  return (t.replace(/(\d)[\s\u00a0\u202f.,](?=\d{3}\b)/g, '$1').match(/\d+/g) ?? []);
+}
+
 /**
  * Nettoie la réponse du modèle de secours. Renvoie une chaîne vide si elle doit être
- * écartée (prix, délai, texte vide) : le client reçoit alors le message d'attente.
+ * écartée : le client reçoit alors le message d'attente. Un montant ou un délai n'est
+ * accepté que si chacun de ses nombres figure dans le catalogue (le modèle a recopié
+ * un tarif) ; sinon la réponse est écartée, pour ne jamais annoncer un prix inventé.
  */
-export function nettoyerSecours(brut: string): string {
+export function nettoyerSecours(brut: string, catalogue = ''): string {
   let t = brut.replace(/<think>[\s\S]*?<\/think>/gi, '').replace(/<\/?think>/gi, '').trim();
-  if (!t || MONTANT.test(t) || DELAI.test(t) || MONNAIE.test(t)) return '';
+  if (!t) return '';
+  if (MONTANT.test(t) || DELAI.test(t) || MONNAIE.test(t)) {
+    const autorises = new Set(nombres(catalogue));
+    if (!catalogue || !nombres(t).every((n) => autorises.has(n))) return '';
+  }
   if (t.length > LONGUEUR_MAX) {
     const coupe = t.slice(0, LONGUEUR_MAX);
     const fin = Math.max(coupe.lastIndexOf('. '), coupe.lastIndexOf('? '), coupe.lastIndexOf('! '));
@@ -103,5 +112,5 @@ export async function repondreSecours(o: OptionsSecours): Promise<string> {
     max_tokens: 400,
     temperature: 0.3,
   });
-  return nettoyerSecours(texteProduit(r));
+  return nettoyerSecours(texteProduit(r), o.contexte.catalogue ?? '');
 }

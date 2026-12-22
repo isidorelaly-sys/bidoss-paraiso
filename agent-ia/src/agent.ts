@@ -225,7 +225,7 @@ export function versMessagesApi(tours: Tour[], nomResponsable: string): Anthropi
   const messages: Anthropic.Beta.BetaMessageParam[] = [];
   for (const t of recents.slice(debut)) {
     const role = t.role === 'client' ? 'user' : 'assistant';
-    const texte = t.role === 'humain' ? `(Message écrit par ${nomResponsable} lui-même) ${t.texte}` : t.texte;
+    const texte = t.role === 'humain' ? `(Message écrit par un membre de l'équipe) ${t.texte}` : t.texte;
     const dernier = messages.at(-1);
     if (dernier && dernier.role === role && typeof dernier.content === 'string') dernier.content += `\n\n${texte}`;
     else messages.push({ role, content: texte });
@@ -247,7 +247,7 @@ export function decrireContexte(c: ContexteTour, nomResponsable: string): string
     `- Date et heure au Bénin : ${date}.`,
     `- ${c.premierMessage ? 'Premier message de cette personne.' : 'Conversation déjà commencée.'}`,
     `- Prospect déjà enregistré : ${depuis(c.prospectLe)}.`,
-    `- ${nomResponsable} déjà prévenu : ${depuis(c.responsablePrevenuLe)}.`,
+    `- Équipe déjà prévenue : ${depuis(c.responsablePrevenuLe)}.`,
     ...(c.prospection ? decrireProspection(c.prospection, nomResponsable) : []),
     ...(c.catalogue ? [c.catalogue] : []),
   ].join('\n');
@@ -256,12 +256,12 @@ export function decrireContexte(c: ContexteTour, nomResponsable: string): string
 function decrireProspection(p: InfosProspection, nomResponsable: string): string[] {
   if (p.offre === 'relance') {
     return [
-      `- Prospection : ${nomResponsable} a relancé cette personne (${p.entreprise}) qui nous avait déjà écrit. Elle répond à cette relance : reprends son projet là où il en était, sans redemander ce qu'elle a déjà dit.`,
+      `- Prospection : BIDOSS PARAISO a relancé cette personne (${p.entreprise}) qui nous avait déjà écrit. Elle répond à cette relance : reprends son projet là où il en était, sans redemander ce qu'elle a déjà dit.`,
     ];
   }
   return [
-    `- Prospection : ${nomResponsable} a écrit à « ${p.entreprise} » (${p.metier}) pour lui proposer ${p.offre}, avec pour objectif ${p.objectif}. Argument utilisé : « ${p.argumentCle} »`,
-    '- Cette personne répond à ce message de prospection : remercie-la, rebondis sur cette proposition (elle sait déjà qui nous sommes), propose de lui montrer des exemples de réalisations, puis pose une question à la fois pour comprendre son activité et son besoin. Si elle dit « oui » sans plus, demande-lui ce qui l’intéresse le plus dans la proposition. Si elle n’est pas intéressée, remercie poliment et n’insiste pas.',
+    `- Prospection : BIDOSS PARAISO a écrit à « ${p.entreprise} » (${p.metier}) pour lui proposer ${p.offre}, avec pour objectif ${p.objectif}. Argument utilisé : « ${p.argumentCle} »`,
+    '- Cette personne répond à ce message de prospection : remercie-la, rebondis sur cette proposition (elle sait déjà qui nous sommes) en donnant tout de suite les prix du catalogue pour ces services, propose de lui montrer des exemples de réalisations, puis pose une question à la fois pour comprendre son activité et son besoin. Si elle dit « oui » sans plus, demande-lui ce qui l’intéresse le plus dans la proposition. Si elle n’est pas intéressée, remercie poliment et n’insiste pas.',
   ];
 }
 

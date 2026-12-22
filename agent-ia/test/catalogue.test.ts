@@ -60,12 +60,12 @@ describe('offres et tarifs', () => {
     assert.match(decrireCatalogue(c), /Fiche Google : paiement après la livraison/);
   });
 
-  it('Claude reçoit le catalogue, le secours gratuit jamais', () => {
+  it('Claude et le secours gratuit reçoivent le catalogue', () => {
     const catalogue = decrireCatalogue(lireFormulaire(formulaire({ 'logo:prix': '50 000 F', 'logo:actif': 'oui' }), T));
     const contexte = { canal: 'whatsapp' as const, maintenant: new Date(T), premierMessage: true, catalogue };
     assert.match(decrireContexte(contexte, 'Isidore'), /50 000 F/);
     const m = messagesSecours({ historique: [], entree: { texte: 'Combien ?', medias: [] }, contexte, consignes: 'C', nomResponsable: 'Isidore' });
-    assert.doesNotMatch(JSON.stringify(m), /50 000 F/);
+    assert.match(JSON.stringify(m), /50 000 F/);
   });
 
   it('la page montre les exemples en gris sans les enregistrer, et échappe les valeurs', async () => {
@@ -75,5 +75,15 @@ describe('offres et tarifs', () => {
     assert.match(html, /placeholder="ex. à partir de 250 000 F"/);
     assert.match(html, /value="&lt;b&gt;50 000 F&lt;\/b&gt;"/);
     assert.match(html, /Aucun prix renseigné|L’agent annonce les prix/);
+  });
+});
+
+describe('le secours gratuit et les prix', () => {
+  it('accepte un prix recopié du catalogue, écarte un prix inventé', async () => {
+    const { nettoyerSecours } = await import('../src/secours.ts');
+    const cat = decrireCatalogue(lireFormulaire(formulaire({ 'site_web:prix': 'site vitrine à partir de 115 000 F', 'site_web:delai': '1 à 2 semaines', 'site_web:actif': 'oui' }), T));
+    assert.equal(nettoyerSecours('Un site vitrine est à partir de 115 000 F, livré en 1 à 2 semaines. On commence ?', cat), 'Un site vitrine est à partir de 115 000 F, livré en 1 à 2 semaines. On commence ?');
+    assert.equal(nettoyerSecours('Un site coûte 90 000 F.', cat), '');
+    assert.equal(nettoyerSecours('Un site coûte 115 000 F.', ''), '', 'sans catalogue, aucun prix');
   });
 });
