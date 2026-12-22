@@ -247,7 +247,7 @@ export async function chercherCibles(maintenant: number, zone = ZONE_COTONOU): P
  */
 export function messageApproche(
   c: InfosClient & { message?: string },
-  nomResponsable: string,
+  _nomResponsable = '',
   toutes: InfosClient[] = [],
 ): string {
   if (c.message) return c.message;
@@ -257,15 +257,15 @@ export function messageApproche(
   const offre = listeOffre(st.offre);
   return [
     'Bonjour 👋',
-    `Je suis ${nomResponsable}, de BIDOSS PARAISO, agence digitale à Cotonou. Je vous écris pour ${c.nom}.`,
+    `Ici l’équipe commerciale de BIDOSS PARAISO (agence digitale, Cotonou), au sujet de ${c.nom}.`,
     '',
     st.argumentCle,
     '',
-    `${promesse} Pour vous aider à obtenir ${st.objectif}, je vous propose ${offre}${st.agentIa ? ', plus un assistant IA qui répond à vos clients sur WhatsApp, même la nuit' : ''}.`,
+    `${promesse} Pour vous aider à obtenir ${st.objectif}, nous vous proposons ${offre}${st.agentIa ? ', plus un assistant IA qui répond à vos clients sur WhatsApp, même la nuit' : ''}.`,
     '',
-    'Je peux vous montrer quelques exemples en 5 minutes, sans engagement. Ça vous intéresse ? Répondez simplement OUI.',
+    'Nous vous montrons des exemples en 5 minutes, sans engagement. Ça vous intéresse ? Répondez simplement OUI.',
     '',
-    `${nomResponsable} · BIDOSS PARAISO`,
+    'L’équipe commerciale · BIDOSS PARAISO',
   ].join('\n');
 }
 

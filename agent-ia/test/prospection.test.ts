@@ -47,8 +47,10 @@ describe('prospection', () => {
 
   it('prépare un message personnalisé et un lien WhatsApp prérempli', () => {
     const m = messageApproche({ nom: 'Chez Mama', categorie: 'Restaurant' }, 'Isidore');
-    assert.match(m, /Je vous écris pour Chez Mama/);
-    assert.match(m, /Je suis Isidore, de BIDOSS PARAISO/);
+    assert.match(m, /BIDOSS PARAISO (agence digitale, Cotonou), au sujet de Chez Mama/);
+    assert.match(m, /Ici l’équipe commerciale de BIDOSS PARAISO/);
+    assert.match(m, /L’équipe commerciale · BIDOSS PARAISO$/);
+    assert.doesNotMatch(m, /Isidore/);
     assert.match(m, /plus de tables remplies/);
     assert.match(m, /Répondez simplement OUI/);
     assert.equal(lienWhatsApp('2290197000001', 'Salut à vous'), 'https://wa.me/2290197000001?text=Salut%20%C3%A0%20vous');
