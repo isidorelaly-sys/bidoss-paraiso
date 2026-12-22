@@ -5,20 +5,32 @@
  *   POST /webhook         messages WhatsApp et Messenger envoyés par Meta
  *   GET  /prospects       liste des prospects (protégée par ADMIN_TOKEN)
  *   GET  /prospects.csv   la même liste pour Excel
+ *   GET  /boite           boîte de réception du responsable (mot de passe ADMIN_TOKEN)
  *   GET  /                « en ligne »
  */
 import Anthropic from '@anthropic-ai/sdk';
 import { DurableObject } from 'cloudflare:workers';
 import { csvProspects, pageProspects } from './admin.ts';
+import {
+  cookieConnexion,
+  cookieDeconnexion,
+  empreinte,
+  lireChemin,
+  lireCookie,
+  pageConnexion,
+  pageConversation,
+  pageListe,
+  redirection,
+} from './boite.ts';
 import { alerter } from './alertes.ts';
 import { executerCommande, type Pilotage } from './commandes.ts';
 import { reglages, type Env } from './config.ts';
 import { construireConsignes } from './consignes.ts';
 import { enBase64, lireWebhook, signalerLecture, signatureValide, type AccesMeta, type Fichier } from './meta.ts';
-import { ajouterProspect, garderAlerte, listerProspects, viderAlertes } from './registre.ts';
+import { ajouterProspect, garderAlerte, indexerConversation, listerConversations, listerProspects, viderAlertes } from './registre.ts';
 import { repondreSecours, type DemandeSecours } from './secours.ts';
 import { Traitement, type Dependances } from './traitement.ts';
-import type { Canal, EchoHumain, MessageEntrant, Prospect } from './types.ts';
+import type { Canal, EchoHumain, MessageEntrant, Prospect, ResumeConversation } from './types.ts';
 
 // ---------------------------------------------------------------------------
 // Une « boîte » par client : elle garde l'historique et traite les messages dans l'ordre.
@@ -43,6 +55,9 @@ export class ConversationClient extends DurableObject<Env> {
   async reprendre(canal: Canal, idClient: string) {
     return this.traitement().reprendre(canal, idClient);
   }
+  async lire() {
+    return this.traitement().lireEtat();
+  }
   override async alarm() {
     await this.traitement().reveil();
   }
@@ -61,6 +76,12 @@ export class Registre extends DurableObject<Env> {
   }
   async viderAlertes() {
     return viderAlertes(this.ctx.storage);
+  }
+  async indexer(r: ResumeConversation) {
+    await indexerConversation(this.ctx.storage, r);
+  }
+  async conversations(limite: number) {
+    return listerConversations(this.ctx.storage, limite);
   }
 }
 
@@ -137,6 +158,7 @@ function dependances(env: Env, ctx: DurableObjectState): Dependances {
     commande: (texte) => executerCommande(texte, pilotage),
     ...(env.AI ? { transcrire: (f: Fichier) => transcrire(env, f) } : {}),
     ...(secours ? { secours } : {}),
+    indexer: (resume) => registre(env).indexer(resume),
     maintenant: () => Date.now(),
   };
 }
@@ -189,10 +211,57 @@ export default {
       return url.pathname.endsWith('.csv') ? csvProspects(liste) : pageProspects(liste, cle);
     }
 
+    if (url.pathname === '/boite' || url.pathname.startsWith('/boite/')) return boite(req, url, env);
+
     if (url.pathname === '/') return new Response('Agent IA BIDOSS PARAISO : en ligne.', { headers: { 'content-type': 'text/plain; charset=utf-8' } });
     return new Response('Introuvable', { status: 404 });
   },
 } satisfies ExportedHandler<Env>;
+
+/** Boîte de réception du responsable (voir boite.ts). */
+async function boite(req: Request, url: URL, env: Env): Promise<Response> {
+  if (!env.ADMIN_TOKEN) return pageConnexion(false, true);
+  const attendu = await empreinte(env.ADMIN_TOKEN);
+
+  if (url.pathname === '/boite/connexion' && req.method === 'POST') {
+    const cle = String((await req.formData()).get('cle') ?? '');
+    if (!egal(cle, env.ADMIN_TOKEN)) return pageConnexion(true);
+    return redirection('/boite', cookieConnexion(attendu));
+  }
+  if (url.pathname === '/boite/deconnexion' && req.method === 'POST') return redirection('/boite', cookieDeconnexion());
+  if (!egal(lireCookie(req), attendu)) return pageConnexion();
+
+  if (url.pathname === '/boite' && req.method === 'GET') {
+    return pageListe(await registre(env).conversations(200), Date.now());
+  }
+
+  const cible = lireChemin(url.pathname);
+  if (!cible) return new Response('Introuvable', { status: 404 });
+  const { canal, idClient, action } = cible;
+  const conv = conversation(env, canal, idClient);
+  const retour = (message: string) => redirection(`${url.pathname.replace(/\/(envoyer|pause|reprendre)$/, '')}?m=${encodeURIComponent(message)}`);
+
+  if (req.method === 'POST' && action === 'envoyer') {
+    const texte = String((await req.formData()).get('texte') ?? '').trim();
+    if (!texte) return retour('Message vide.');
+    const resultat = await conv.messageDuResponsable(canal, idClient, texte);
+    return retour(resultat.startsWith('Envoyé') ? 'Message envoyé. L’agent est en pause pour ce client.' : resultat);
+  }
+  if (req.method === 'POST' && action === 'pause') {
+    await conv.pause(canal, idClient);
+    return retour('Vous avez la main : l’agent ne répond plus à ce client.');
+  }
+  if (req.method === 'POST' && action === 'reprendre') {
+    await conv.reprendre(canal, idClient);
+    return retour('L’agent répond de nouveau à ce client.');
+  }
+  if (req.method === 'GET' && !action) {
+    const etat = await conv.lire();
+    if (!etat) return new Response('Conversation introuvable', { status: 404 });
+    return pageConversation(etat, Date.now(), url.searchParams.get('m') ?? '');
+  }
+  return new Response('Méthode non autorisée', { status: 405 });
+}
 
 /** Meta vérifie l'adresse du webhook en envoyant le jeton choisi (META_VERIFY_TOKEN). */
 function verifierAbonnement(url: URL, env: Env): Response {

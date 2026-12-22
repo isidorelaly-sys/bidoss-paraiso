@@ -2,7 +2,7 @@
  * Le fichier des prospects (une seule « boîte » pour toute l'agence).
  * Un client = une fiche : s'il précise sa demande, la fiche est complétée.
  */
-import type { Prospect } from './types.ts';
+import type { Prospect, ResumeConversation } from './types.ts';
 import type { Stockage } from './traitement.ts';
 
 export interface StockageListable extends Stockage {
@@ -59,4 +59,18 @@ export async function viderAlertes(s: StockageListable): Promise<string[]> {
   const alertes = [...(await s.list<string>({ prefix: 'alerte:' })).entries()].sort(([a], [b]) => a.localeCompare(b));
   for (const [cle] of alertes) await s.delete(cle);
   return alertes.map(([, texte]) => texte);
+}
+
+// ---------------------------------------------------------------------------
+// Boîte de réception : un résumé par conversation, pour la liste du responsable.
+// ---------------------------------------------------------------------------
+
+export async function indexerConversation(s: StockageListable, r: ResumeConversation): Promise<void> {
+  await s.put(`conv:${r.canal}:${r.idClient}`, r);
+}
+
+/** Les conversations, de la plus récente à la plus ancienne. */
+export async function listerConversations(s: StockageListable, limite = 200): Promise<ResumeConversation[]> {
+  const toutes = await s.list<ResumeConversation>({ prefix: 'conv:' });
+  return [...toutes.values()].sort((a, b) => b.majLe - a.majLe).slice(0, limite);
 }
