@@ -12,7 +12,7 @@
 import { adapterFormat, faireRepondre, type AppelClaude, type ContexteTour, type EntreeTour } from './agent.ts';
 import { envoyerTexte, enBase64, telechargerPiece, type AccesMeta, type Fichier } from './meta.ts';
 import type { DemandeSecours } from './secours.ts';
-import type { Canal, EchoHumain, EtatConversation, MessageEntrant, Prospect, Tour } from './types.ts';
+import type { Canal, EchoHumain, EtatConversation, MessageEntrant, Prospect, ResumeConversation, Tour } from './types.ts';
 
 export interface Stockage {
   get<T>(cle: string): Promise<T | undefined>;
@@ -49,6 +49,8 @@ export interface Dependances {
    * Renvoie une chaîne vide si la réponse est écartée.
    */
   secours?(demande: DemandeSecours): Promise<string>;
+  /** Met à jour la liste des conversations de la boîte de réception (facultatif, ne doit pas échouer). */
+  indexer?(resume: ResumeConversation): Promise<void>;
   maintenant(): number;
 }
 
@@ -324,6 +326,7 @@ export class Traitement {
     fn(e);
     e.majLe = this.d.maintenant();
     await this.d.stockage.put('etat', e);
+    if (this.d.indexer) await this.d.indexer(resumer(e)).catch((err) => console.warn('Boîte de réception non mise à jour :', err));
     return e;
   }
 
@@ -403,6 +406,20 @@ const SERVICES: Record<string, string> = {
   video_motion_design: 'vidéo motion design',
   autre: 'autre',
 };
+
+export function resumer(e: EtatConversation): ResumeConversation {
+  const dernier = e.tours.at(-1);
+  const dernierClient = e.tours.findLast((t) => t.role === 'client');
+  return {
+    canal: e.canal,
+    idClient: e.idClient,
+    ...(e.nomProfil ? { nomProfil: e.nomProfil } : {}),
+    ...(dernier ? { dernier } : {}),
+    ...(dernierClient ? { dernierClientLe: dernierClient.date } : {}),
+    ...(e.pauseJusqua ? { pauseJusqua: e.pauseJusqua } : {}),
+    majLe: e.majLe,
+  };
+}
 
 function nouvelEtat(canal: Canal, idClient: string, maintenant: number): EtatConversation {
   return { canal, idClient, tours: [], creeLe: maintenant, majLe: maintenant };

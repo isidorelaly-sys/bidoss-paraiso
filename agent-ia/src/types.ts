@@ -80,3 +80,15 @@ export interface Prospect {
   resume: string;
   date: number;
 }
+
+/** Ce que la boîte de réception du responsable affiche pour une conversation, sans l'ouvrir. */
+export interface ResumeConversation {
+  canal: Canal;
+  idClient: string;
+  nomProfil?: string;
+  dernier?: Tour;
+  /** Date du dernier message du client : au-delà de 24 h, WhatsApp bloque les messages libres. */
+  dernierClientLe?: number;
+  pauseJusqua?: number;
+  majLe: number;
+}

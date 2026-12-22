@@ -64,6 +64,25 @@ Meta ──► Worker Cloudflare  /webhook   (vérifie la signature de Meta)
    Réponse au client                    Alerte sur votre WhatsApp + fichier des prospects
 ```
 
+## Votre boîte de réception (/boite)
+
+Le 01 54 88 88 81 n'est plus dans l'application WhatsApp Business : pour lire les
+conversations et répondre vous-même, ouvrez sur votre téléphone ou votre PC
+**https://bidoss-agent-ia.bidoss-paraiso.workers.dev/boite**.
+
+- Le mot de passe est le secret `ADMIN_TOKEN` du Worker (tableau de bord Cloudflare,
+  Variables et secrets). Le navigateur s'en souvient 30 jours ; « Quitter » le déconnecte.
+- La liste montre chaque conversation, la plus récente en haut. Ouvrez-en une pour voir
+  tout l'historique : le client, l'agent et vos propres messages.
+- **Envoyer** : le client reçoit votre message depuis le numéro de l'agence, et l'agent
+  se met en pause pour lui (comme `#dire`).
+- **Prendre la main / Rendre la main à l'agent** : comme `#pause` et `#reprendre`.
+- Limite de WhatsApp : vous ne pouvez répondre librement que dans les 24 h qui suivent
+  le dernier message du client. Après, le champ de réponse est grisé.
+- Texte seulement pour l'instant (pas de photos ni d'appels).
+- Une conversation apparaît dans la liste dès son prochain message (celles d'avant la
+  mise en service de la boîte n'y figurent qu'après un nouvel échange).
+
 ## Vos commandes WhatsApp
 
 Depuis **votre WhatsApp personnel** (le numéro mis dans `ALERTE_WHATSAPP`), écrivez au numéro
