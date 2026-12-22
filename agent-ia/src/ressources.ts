@@ -34,8 +34,8 @@ const FICHIERS: Record<string, { corps: ArrayBuffer | string; type: string; cach
       start_url: '/boite',
       scope: '/boite',
       display: 'standalone',
-      background_color: '#04343C',
-      theme_color: '#04343C',
+      background_color: '#FFFFFF',
+      theme_color: '#FFFFFF',
       icons: [
         { src: '/boite/icones/192.png', sizes: '192x192', type: 'image/png' },
         { src: '/boite/icones/512.png', sizes: '512x512', type: 'image/png' },

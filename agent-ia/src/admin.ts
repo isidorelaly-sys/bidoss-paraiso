@@ -38,18 +38,18 @@ export function pageProspects(liste: FicheProspect[]): Response {
 
   const html = `<!doctype html>
 <html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="robots" content="noindex"><meta name="theme-color" content="#04343C"><link rel="icon" href="/boite/logo.svg" type="image/svg+xml"><title>Prospects · BIDOSS Boîte</title>
+<meta name="robots" content="noindex"><meta name="theme-color" content="#ffffff"><link rel="icon" href="/boite/logo.svg" type="image/svg+xml"><title>Prospects · BIDOSS Boîte</title>
 <style>
   @font-face{font-family:Inter;src:url(/boite/polices/inter-400.woff2) format("woff2");font-weight:400}
   @font-face{font-family:Inter;src:url(/boite/polices/inter-600.woff2) format("woff2");font-weight:600 700}
   @font-face{font-family:Montserrat;src:url(/boite/polices/montserrat-600.woff2) format("woff2");font-weight:600 800}
-  body{margin:0;font:15px/1.5 Inter,system-ui,sans-serif;background:#F8F5EC;color:#243238}
-  header{background:linear-gradient(135deg,#04343C,#075560);color:#F8F5EC;padding:16px 20px;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;box-shadow:0 2px 12px rgba(4,52,60,.25)}
-  h1{font:800 19px Montserrat,system-ui,sans-serif;margin:0}
-  header a{margin-left:8px;color:#F6F3EC;background:#075560;padding:8px 14px;border-radius:8px;text-decoration:none;font-weight:600}
+  body{margin:0;font:15px/1.5 Inter,system-ui,sans-serif;background:#fff;color:#1D2326}
+  header{background:#fff;color:#1D2326;padding:14px 16px;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;border-bottom:1px solid #ECEEEF;position:sticky;top:0}
+  h1{font:600 15px Inter,system-ui,sans-serif;margin:0}
+  header a{margin-left:8px;color:#3A4246;border:1px solid #E4E6E7;padding:5px 10px;border-radius:7px;text-decoration:none;font:500 12.5px Inter,system-ui,sans-serif}
   main{padding:16px;overflow-x:auto}
   table{border-collapse:collapse;width:100%;min-width:860px;background:#fff;border-radius:10px;overflow:hidden}
-  th{background:#075560;color:#F6F3EC;text-align:left;padding:10px;font-weight:600}
+  th{background:#F4F5F5;color:#3A4246;font-size:13px;text-align:left;padding:10px;font-weight:600}
   td{padding:10px;border-top:1px solid #e3ded2;vertical-align:top}
   td span{color:#5b6a70;font-size:13px}
   em{font-style:normal;background:#e6f1f2;color:#04343C;border-radius:6px;padding:2px 6px;margin:0 4px 4px 0;display:inline-block;font-size:13px}
