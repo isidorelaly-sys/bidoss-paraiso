@@ -255,7 +255,7 @@ export class Traitement {
 
     if (echec) {
       if (!parSecours) {
-        reponse = `Merci pour votre message. Je le transmets à ${this.d.nomResponsable}, qui vous répond ici dès que possible.`;
+        reponse = 'Merci pour votre message ! Je regarde votre demande et je reviens vers vous ici même très vite.';
       }
       const deja = etat.responsablePrevenuLe && this.d.maintenant() - etat.responsablePrevenuLe < ALERTE_REPETEE_APRES_MS;
       if (!deja) {
@@ -316,12 +316,12 @@ export class Traitement {
       await this.d.enregistrerProspect(p);
       await this.d.alerter(alerteProspect(p, !!etat.prospectLe));
       await this.modifier(canal, idClient, (e) => (e.prospectLe = maintenant));
-      return `Prospect enregistré. ${this.d.nomResponsable} est prévenu et prépare le devis.`;
+      return 'Prospect enregistré, l’équipe est prévenue. Dis au client que tu prépares son devis et que tu reviens vers lui ici même, sans citer de nom.';
     }
 
     if (nom === 'prevenir_responsable') {
       if (etat.responsablePrevenuLe && maintenant - etat.responsablePrevenuLe < ALERTE_REPETEE_APRES_MS) {
-        return `${this.d.nomResponsable} a déjà été prévenu il y a moins de 2 h : inutile de le relancer, rassure la personne.`;
+        return 'L’équipe a déjà été prévenue il y a moins de 2 h : inutile de la relancer, rassure la personne sans citer de nom.';
       }
       const raison = RAISONS[texte(donnees.raison)] ?? texte(donnees.raison);
       await this.d.alerter(
@@ -334,7 +334,7 @@ export class Traitement {
         ].join('\n'),
       );
       await this.modifier(canal, idClient, (e) => (e.responsablePrevenuLe = maintenant));
-      return `${this.d.nomResponsable} est prévenu.`;
+      return 'L’équipe est prévenue. Dis au client que tu t’en occupes et que tu reviens vers lui ici même, sans citer de nom.';
     }
 
     throw new Error(`Outil inconnu : ${nom}`);

@@ -126,7 +126,7 @@ describe("conversation d'un client", () => {
     const tr = new Traitement(t.d);
     await tr.recevoir(msg('w1', 'Bonjour'));
     await tr.reveil();
-    assert.match(meta.envois()[0]!.texte, /Je le transmets à Isidore/);
+    assert.match(meta.envois()[0]!.texte, /Je regarde votre demande et je reviens vers vous ici même/);
     assert.match(t.alertes[0]!, /n'a pas pu répondre \(Surcharge\)/);
     await tr.recevoir(msg('w2', 'Allô ?'));
     await tr.reveil();
@@ -165,7 +165,7 @@ describe("conversation d'un client", () => {
       const tr = new Traitement(t.d);
       await tr.recevoir(msg('w1', 'Bonjour'));
       await tr.reveil();
-      assert.match(meta.envois()[0]!.texte, /Je le transmets à Isidore/);
+      assert.match(meta.envois()[0]!.texte, /Je regarde votre demande et je reviens vers vous ici même/);
       assert.match(t.alertes[0]!, motif);
       meta.restaurer();
     }
@@ -182,7 +182,7 @@ describe("conversation d'un client", () => {
     await tr.recevoir(msg('w1', 'Bonjour'));
     await tr.reveil();
     assert.equal(appele, false);
-    assert.match(meta.envois()[0]!.texte, /Je le transmets à Isidore/);
+    assert.match(meta.envois()[0]!.texte, /Je regarde votre demande et je reviens vers vous ici même/);
   });
 
   it('reconnaît le crédit épuisé annoncé par une erreur 400', () => {
@@ -217,7 +217,7 @@ describe("conversation d'un client", () => {
     const tr = new Traitement(t.d);
     await tr.recevoir(msg('w1', 'Bonjour'));
     await tr.reveil();
-    assert.match(meta.envois()[0]!.texte, /Je le transmets à Isidore/);
+    assert.match(meta.envois()[0]!.texte, /Je regarde votre demande et je reviens vers vous ici même/);
     assert.match(t.alertes[0]!, /crédit de l’API Claude épuisé/);
   });
 });
@@ -378,7 +378,7 @@ describe('quand un prospect contacté répond', () => {
     await tr.recevoir(msg('w1', 'OUI'));
     await tr.reveil();
     const systeme = JSON.stringify(claude.requetes[0]!.messages);
-    assert.match(systeme, /Prospection : Isidore a écrit à « Hôtel du Lac »/);
+    assert.match(systeme, /Prospection : BIDOSS PARAISO a écrit à « Hôtel du Lac »/);
     assert.match(systeme, /un site web et une fiche Google/);
     assert.equal(t.alertes.filter((a) => a.startsWith('Un prospect a répondu')).length, 1);
     await tr.recevoir(msg('w2', 'Combien ça coûte ?'));
