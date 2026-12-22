@@ -38,11 +38,14 @@ export function pageProspects(liste: FicheProspect[]): Response {
 
   const html = `<!doctype html>
 <html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="robots" content="noindex"><title>Prospects · Agent IA BIDOSS PARAISO</title>
+<meta name="robots" content="noindex"><meta name="theme-color" content="#04343C"><link rel="icon" href="/boite/logo.svg" type="image/svg+xml"><title>Prospects · BIDOSS Boîte</title>
 <style>
-  body{margin:0;font:15px/1.5 Inter,system-ui,sans-serif;background:#F6F3EC;color:#243238}
-  header{background:#04343C;color:#F6F3EC;padding:20px 24px;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
-  h1{font:800 20px Montserrat,system-ui,sans-serif;margin:0}
+  @font-face{font-family:Inter;src:url(/boite/polices/inter-400.woff2) format("woff2");font-weight:400}
+  @font-face{font-family:Inter;src:url(/boite/polices/inter-600.woff2) format("woff2");font-weight:600 700}
+  @font-face{font-family:Montserrat;src:url(/boite/polices/montserrat-600.woff2) format("woff2");font-weight:600 800}
+  body{margin:0;font:15px/1.5 Inter,system-ui,sans-serif;background:#F8F5EC;color:#243238}
+  header{background:linear-gradient(135deg,#04343C,#075560);color:#F8F5EC;padding:16px 20px;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;box-shadow:0 2px 12px rgba(4,52,60,.25)}
+  h1{font:800 19px Montserrat,system-ui,sans-serif;margin:0}
   header a{margin-left:8px;color:#F6F3EC;background:#075560;padding:8px 14px;border-radius:8px;text-decoration:none;font-weight:600}
   main{padding:16px;overflow-x:auto}
   table{border-collapse:collapse;width:100%;min-width:860px;background:#fff;border-radius:10px;overflow:hidden}
@@ -53,7 +56,7 @@ export function pageProspects(liste: FicheProspect[]): Response {
   a{color:#075560}
   p{padding:0 8px}
 </style></head><body>
-<header><h1>Prospects de l'agent IA (${liste.length})</h1><a href="/boite">Conversations</a><a href="/boite/prospects.csv">Télécharger pour Excel</a></header>
+<header><h1>Prospects de l'agent IA (${liste.length})</h1><a href="/boite">← Conversations</a><a href="/boite/prospects.csv">Télécharger pour Excel</a></header>
 <main>${
     liste.length
       ? `<table><thead><tr><th>Date</th><th>Client</th><th>Activité · ville</th><th>Services</th><th>Besoin</th><th>Contact</th></tr></thead><tbody>${lignes}</tbody></table>`
