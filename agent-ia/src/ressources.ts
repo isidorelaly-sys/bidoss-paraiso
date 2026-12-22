@@ -34,6 +34,8 @@ const FICHIERS: Record<string, { corps: ArrayBuffer | string; type: string; cach
       start_url: '/boite',
       scope: '/boite',
       display: 'standalone',
+      // « Partager » un lieu depuis Google Maps vers l'application : il devient une cible de prospection.
+      share_target: { action: '/boite/partage', method: 'GET', params: { title: 'titre', text: 'texte', url: 'lien' } },
       background_color: '#FFFFFF',
       theme_color: '#FFFFFF',
       icons: [

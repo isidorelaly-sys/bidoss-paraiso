@@ -85,6 +85,29 @@ conversations et répondre vous-même, ouvrez sur votre téléphone ou votre PC
 - Après 5 mots de passe faux, la connexion est bloquée 15 minutes pour cet appareil.
 - Le bouton **Prospects** ouvre la liste des prospects (et son export pour Excel).
 
+## Prospection (onglet de la boîte)
+
+L'onglet **Prospection** rassemble des entreprises **sans site web** à contacter, et les contacts
+à relancer. L'agent n'envoie **rien** tout seul depuis le numéro de l'agence : le bouton **Écrire**
+ouvre votre WhatsApp personnel avec un message déjà rédigé, que vous relisez et envoyez.
+
+Sources :
+
+| Source | Coût | Comment |
+|---|---|---|
+| **Carte** (OpenStreetMap) | 0 F | Bouton « Chercher de nouvelles cibles », et chaque lundi à 7 h |
+| **Google** (Google Maps, API Places) | 0 F dans la limite gratuite | Seulement si le secret `GOOGLE_PLACES_KEY` est réglé ; l'agent s'arrête à 800 requêtes par mois (limite gratuite : 1 000) |
+| **Partagé** | 0 F | Dans Google Maps sur le téléphone : Partager un lieu → BIDOSS Boîte (application installée) |
+| **Ajouté** | 0 F | « + Ajouter » : une entreprise, ou une liste collée « Nom ; téléphone ; quartier » |
+| **Relance** | 0 F | Les personnes qui ont écrit au 54 et se sont tues depuis 3 à 45 jours |
+
+Une même entreprise trouvée par deux sources n'apparaît qu'une fois (même téléphone).
+
+**Activer Google Maps** (facultatif) : sur console.cloud.google.com, créez un projet, activez
+« Places API (New) », créez une clé d'API limitée à cette API, et ajoutez une carte bancaire (Google
+l'exige même dans la limite gratuite). Pour plus de sûreté, fixez un quota quotidien dans la console.
+Puis ajoutez la clé dans Cloudflare : Secret `GOOGLE_PLACES_KEY`.
+
 ## Vos commandes WhatsApp
 
 Depuis **votre WhatsApp personnel** (le numéro mis dans `ALERTE_WHATSAPP`), écrivez au numéro
@@ -330,6 +353,7 @@ Essayez `"medium"` si les réponses vous semblent trop rapides.
 | `META_VERIFY_TOKEN` | tableau de bord (secret) | Phrase choisie pour valider l'adresse du webhook |
 | `WHATSAPP_TOKEN` | tableau de bord (secret) | Jeton permanent de l'utilisateur système |
 | `MESSENGER_PAGE_TOKEN` | tableau de bord (secret) | Jeton de la page Facebook |
+| `GOOGLE_PLACES_KEY` | tableau de bord (secret, facultatif) | Clé Google Maps (Places) pour la prospection |
 | `ADMIN_TOKEN` | tableau de bord (secret) | Mot de passe de la boîte de réception `/boite` (et des prospects) |
 | `WHATSAPP_PHONE_NUMBER_ID` | tableau de bord (texte) | ID du numéro WhatsApp de l'agence |
 | `META_APP_ID` | tableau de bord (texte) | Reconnaît les messages Messenger envoyés par l'agent |

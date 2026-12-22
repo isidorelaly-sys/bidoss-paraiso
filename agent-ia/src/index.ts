@@ -19,11 +19,26 @@ import {
   lireCookie,
   pageConnexion,
   pageConversation,
+  pageAjoutCible,
   pageListe,
   pageProspection,
   redirection,
 } from './boite.ts';
-import { chercherCibles, lienWhatsApp, messageApproche, STATUTS, type Cible, type StatutCible } from './prospection.ts';
+import {
+  chercherCibles,
+  cibleManuelle,
+  devinerSecteur,
+  lienWhatsApp,
+  lireImport,
+  lirePartage,
+  messageApproche,
+  SECTEURS,
+  STATUTS,
+  type Cible,
+  type Secteur,
+  type StatutCible,
+} from './prospection.ts';
+import { chercherGoogle, ciblesRelance, GOOGLE_REQUETES_PAR_MOIS } from './sources.ts';
 import { alerter } from './alertes.ts';
 import { executerCommande, type Pilotage } from './commandes.ts';
 import { reglages, type Env } from './config.ts';
@@ -32,6 +47,8 @@ import { enBase64, lireWebhook, signalerLecture, signatureValide, type AccesMeta
 import {
   ajouterCibles,
   ajouterProspect,
+  compterRequetesGoogle,
+  requetesGoogleRestantes,
   lireCible,
   listerCibles,
   modifierCible,
@@ -45,6 +62,7 @@ import {
   noterEchecConnexion,
   oublierClient,
   viderAlertes,
+  type FicheProspect,
 } from './registre.ts';
 import { repondreSecours, type DemandeSecours } from './secours.ts';
 import { Traitement, type Dependances } from './traitement.ts';
@@ -135,6 +153,12 @@ export class Registre extends DurableObject<Env> {
   }
   async lireCible(id: string) {
     return lireCible(this.ctx.storage, id);
+  }
+  async requetesGoogleRestantes() {
+    return requetesGoogleRestantes(this.ctx.storage, GOOGLE_REQUETES_PAR_MOIS);
+  }
+  async compterRequetesGoogle(n: number) {
+    await compterRequetesGoogle(this.ctx.storage, n);
   }
 }
 
@@ -269,10 +293,10 @@ export default {
   /** Chaque lundi matin : nouvelle recherche de cibles, et un mot au responsable s'il y en a. */
   async scheduled(_evenement: ScheduledController, env: Env): Promise<void> {
     try {
-      const { nouvelles, total } = await registre(env).ajouterCibles(await chercherCibles(Date.now()));
+      const bilan = await chercherProspects(env);
       const r = reglages(env);
-      if (nouvelles && r.numeroAlerte) {
-        const texte = `Prospection : ${nouvelles} nouvelle(s) entreprise(s) sans site web trouvée(s) à Cotonou (${total} au total). Ouvrez l’onglet Prospection de votre boîte de réception.`;
+      if (!bilan.startsWith('0 ') && r.numeroAlerte) {
+        const texte = `Prospection de la semaine : ${bilan} Ouvrez l’onglet Prospection de votre boîte de réception.`;
         const envoyee = await alerter(accesMeta(env), { numero: r.numeroAlerte, modele: env.ALERTE_MODELE, langue: env.ALERTE_MODELE_LANGUE }, texte);
         if (!envoyee) await registre(env).garderAlerte(texte);
       }
@@ -313,6 +337,10 @@ async function boite(req: Request, url: URL, env: Env): Promise<Response> {
     return url.pathname.endsWith('.csv') ? csvProspects(liste) : pageProspects(liste);
   }
 
+  if (url.pathname === '/boite/partage' && req.method === 'GET') {
+    const p = lirePartage(url.searchParams.get('titre') ?? '', url.searchParams.get('texte') ?? '', url.searchParams.get('lien') ?? '');
+    return pageAjoutCible({ ...p, secteur: devinerSecteur(`${p.nom} ${p.lieu}`), source: 'partage' });
+  }
   if (url.pathname === '/boite/prospection' || url.pathname.startsWith('/boite/prospection/')) return prospection(req, url, env);
 
   const cible = lireChemin(url.pathname);
@@ -343,6 +371,47 @@ async function boite(req: Request, url: URL, env: Env): Promise<Response> {
   return new Response('Méthode non autorisée', { status: 405 });
 }
 
+/**
+ * Lance toutes les sources automatiques : OpenStreetMap, Google Maps (si une clé est réglée,
+ * dans la limite gratuite du mois) et les contacts entrants à relancer. Renvoie un bilan lisible.
+ */
+async function chercherProspects(env: Env): Promise<string> {
+  const reg = registre(env);
+  const r = reglages(env);
+  const maintenant = Date.now();
+  const cibles: Cible[] = [];
+  const bilan: string[] = [];
+
+  try {
+    const carte = await chercherCibles(maintenant);
+    cibles.push(...carte);
+    bilan.push(`carte : ${carte.length}`);
+  } catch (e) {
+    console.error('Prospection, OpenStreetMap :', e);
+    bilan.push('carte indisponible');
+  }
+
+  if (env.GOOGLE_PLACES_KEY) {
+    const reste = await reg.requetesGoogleRestantes();
+    if (reste > 0) {
+      const g = await chercherGoogle(env.GOOGLE_PLACES_KEY, Math.min(reste, 60), maintenant);
+      await reg.compterRequetesGoogle(g.requetes);
+      cibles.push(...g.cibles);
+      bilan.push(g.erreur ? `Google : ${g.cibles.length} (interrompu)` : `Google : ${g.cibles.length}`);
+      if (g.erreur) console.error('Prospection, Google Maps :', g.erreur);
+    } else {
+      bilan.push('Google : limite gratuite du mois atteinte');
+    }
+  }
+
+  const relances = ciblesRelance(await reg.conversations(1000), (await reg.lister(2000)) as unknown as FicheProspect[], r.nomResponsable, r.numeroAlerte, maintenant);
+  cibles.push(...relances);
+  bilan.push(`relances : ${relances.length}`);
+
+  const { nouvelles, total } = await reg.ajouterCibles(cibles);
+  return `${nouvelles} nouvelle(s) cible(s) (${bilan.join(', ')}). ${total} au total.`;
+}
+
 /** Onglet Prospection de la boîte (connexion déjà vérifiée). */
 async function prospection(req: Request, url: URL, env: Env): Promise<Response> {
   const reg = registre(env);
@@ -352,15 +421,29 @@ async function prospection(req: Request, url: URL, env: Env): Promise<Response> 
     return pageProspection(cibles, Date.now(), nom, derniere, url.searchParams.get('m') ?? '');
   }
   if (url.pathname === '/boite/prospection/chercher' && req.method === 'POST') {
-    try {
-      const { nouvelles, total } = await reg.ajouterCibles(await chercherCibles(Date.now()));
-      return redirection(`/boite/prospection?m=${encodeURIComponent(`${nouvelles} nouvelle(s) cible(s) trouvée(s), ${total} au total.`)}`);
-    } catch (e) {
-      console.error('Recherche de prospection :', e);
-      return redirection(`/boite/prospection?m=${encodeURIComponent('La carte OpenStreetMap ne répond pas pour l’instant : réessayez dans quelques minutes.')}`);
-    }
+    return redirection(`/boite/prospection?m=${encodeURIComponent(await chercherProspects(env))}`);
   }
-  const m = url.pathname.match(/^\/boite\/prospection\/([nwr]\d{1,15})\/(ecrire|statut)$/);
+  if (url.pathname === '/boite/prospection/ajouter' && req.method === 'GET') return pageAjoutCible();
+  if (url.pathname === '/boite/prospection/ajouter' && req.method === 'POST') {
+    const f = await req.formData();
+    const champ = (k: string) => String(f.get(k) ?? '');
+    const secteur = champ('secteur') in SECTEURS ? (champ('secteur') as Secteur) : devinerSecteur(champ('nom'));
+    const c = cibleManuelle(
+      { nom: champ('nom'), telephone: champ('telephone'), secteur, lieu: champ('lieu'), lien: champ('lien'), note: champ('note') },
+      champ('source') === 'partage' ? 'partage' : 'manuel',
+      Date.now(),
+    );
+    if (!c) return pageAjoutCible({ erreur: 'Indiquez au moins le nom de l’entreprise.' });
+    const { nouvelles } = await reg.ajouterCibles([c]);
+    return redirection(`/boite/prospection?m=${encodeURIComponent(nouvelles ? `${c.nom} ajoutée.` : `${c.nom} est déjà dans la liste (même numéro).`)}`);
+  }
+  if (url.pathname === '/boite/prospection/importer' && req.method === 'POST') {
+    const cibles = lireImport(String((await req.formData()).get('liste') ?? ''), Date.now());
+    if (!cibles.length) return pageAjoutCible({ erreur: 'La liste est vide : une entreprise par ligne, « Nom ; téléphone ; quartier ».' });
+    const { nouvelles } = await reg.ajouterCibles(cibles);
+    return redirection(`/boite/prospection?m=${encodeURIComponent(`${nouvelles} entreprise(s) importée(s) sur ${cibles.length}.`)}`);
+  }
+  const m = url.pathname.match(/^\/boite\/prospection\/([a-z][\w-]{1,250})\/(ecrire|statut)$/);
   if (!m) return new Response('Introuvable', { status: 404 });
   const [, id, action] = m as unknown as [string, string, string];
   const c = await reg.lireCible(id);

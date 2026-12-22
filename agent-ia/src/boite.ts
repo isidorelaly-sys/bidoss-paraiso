@@ -9,7 +9,7 @@
  * Accès : le mot de passe ADMIN_TOKEN, saisi une fois ; le navigateur garde
  * ensuite un cookie (HttpOnly, Secure, SameSite=Strict) valable 30 jours.
  */
-import { lienWhatsApp, messageApproche, SECTEURS, STATUTS, telephoneLisible, type Cible } from './prospection.ts';
+import { lienWhatsApp, messageApproche, SECTEURS, SOURCES, STATUTS, telephoneLisible, type Cible, type Secteur } from './prospection.ts';
 import type { Canal, EtatConversation, ResumeConversation, Tour } from './types.ts';
 
 export const FENETRE_MS = 24 * 3600_000;
@@ -489,6 +489,13 @@ details{margin-top:8px}
 details summary{font-size:12.5px;color:var(--petrole);cursor:pointer}
 details pre{white-space:pre-wrap;font:13px/1.45 Inter,system-ui,sans-serif;background:#F6F4EE;border-radius:10px;padding:10px 12px;margin:6px 0 0;color:var(--texte)}
 .sans-tel{font-size:12px;color:var(--gris-clair)}
+.source{display:inline-block;font:600 10.5px Inter,system-ui,sans-serif;letter-spacing:.2px;border-radius:4px;padding:1px 6px;margin-right:6px;vertical-align:1px;background:#EEF1F1;color:#54656F}
+.source.s-google{background:#E8F0FE;color:#1A56C4}
+.source.s-relance{background:#FDE3DD;color:#A3301E}
+.source.s-partage,.source.s-manuel{background:#F7EBC6;color:#8A6500}
+.maps{color:var(--petrole)}
+.cible .note{font-size:12.5px;color:var(--texte);background:#F6F4EE;border-radius:8px;padding:6px 9px;margin-top:6px}
+.ajouter{border:1px solid var(--petrole);border-radius:20px;background:#fff;color:var(--petrole);font:600 13.5px Inter,system-ui,sans-serif;padding:8px 14px}
 `;
 
 const ICONE_WA =
@@ -514,11 +521,12 @@ export function pageProspection(
         .map((st) => `<option value="${st}"${st === c.statut ? ' selected' : ''}>${STATUTS[st]}</option>`)
         .join('');
       const recherche = `${c.nom} ${c.categorie} ${c.lieu}`.toLowerCase();
-      return `<div class="cible" data-statut="${c.statut}" data-secteur="${c.secteur}" data-tel="${c.telephone ? 'oui' : 'non'}" data-recherche="${echapper(recherche)}">
+      return `<div class="cible" data-statut="${c.statut}" data-secteur="${c.secteur}" data-source="${c.source ?? 'carte'}" data-tel="${c.telephone ? 'oui' : 'non'}" data-recherche="${echapper(recherche)}">
   ${avatarCouleur({ nomProfil: c.nom, idClient: c.id }, 44)}
   <div class="milieu">
     <div class="nom">${echapper(c.nom)}</div>
-    <div class="detail">${echapper(c.categorie)} · ${echapper(c.lieu)}</div>
+    <div class="detail"><span class="source s-${c.source ?? 'carte'}">${SOURCES[c.source ?? 'carte']}</span>${echapper(c.categorie || SECTEURS[c.secteur])} · ${echapper(c.lieu)}${c.lien ? ` · <a class="maps" href="${echapper(c.lien)}" target="_blank" rel="noopener">Voir sur la carte</a>` : ''}</div>
+    ${c.note ? `<div class="note">${echapper(c.note)}</div>` : ''}
     ${c.telephone ? `<div class="tel">${echapper(telephoneLisible(c.telephone))}</div>` : ''}
     <div class="boutons">
       ${ecrire}
@@ -538,8 +546,9 @@ export function pageProspection(
   const corps = `
 <header class="entete"><span class="logo">${LOGO_SVG}</span><h1>Prospection</h1><p>${cibles.length} cible${cibles.length > 1 ? 's' : ''}</p></header>
 <div class="actions-haut">
-  <p>Entreprises de Cotonou sans site web, trouvées sur OpenStreetMap. ${infos}</p>
+  <p>Entreprises sans site web (carte, Google Maps, ajouts) et contacts à relancer. ${infos}</p>
   <form method="post" action="/boite/prospection/chercher" style="margin:0" onsubmit="this.querySelector('button').disabled=true;this.querySelector('button').textContent='Recherche…'"><button class="chercher" type="submit">Chercher de nouvelles cibles</button></form>
+  <a class="ajouter" href="/boite/prospection/ajouter">+ Ajouter</a>
 </div>
 ${
   cibles.length
@@ -552,6 +561,7 @@ ${
     <button data-filtre="contacte">Contactés${compte('contacte') ? `<b>${compte('contacte')}</b>` : ''}</button>
     <button data-filtre="client">Clients${compte('client') ? `<b>${compte('client')}</b>` : ''}</button>
     <select class="selecteur" id="secteur" aria-label="Secteur"><option value="">Tous les secteurs</option>${secteurs}</select>
+    <select class="selecteur" id="source" aria-label="Source"><option value="">Toutes les sources</option>${(Object.keys(SOURCES) as Array<keyof typeof SOURCES>).map((k) => `<option value="${k}">${SOURCES[k]}</option>`).join('')}</select>
     <select class="selecteur" id="tel" aria-label="Numéro"><option value="oui">Avec numéro</option><option value="">Tous</option></select>
   </div>
 </div>
@@ -562,13 +572,70 @@ ${navigation('prospection')}
 ${toast(message)}`;
 
   const script = `
-var filtre='';var champ=document.querySelector('.recherche');var sect=document.getElementById('secteur');var tel=document.getElementById('tel');
-function appliquer(){var q=(champ&&champ.value||'').toLowerCase().trim();var s=sect?sect.value:'';var t=tel?tel.value:'';document.querySelectorAll('.cible').forEach(function(c){var ok=(!q||c.dataset.recherche.indexOf(q)>=0)&&(!filtre||c.dataset.statut===filtre)&&(!s||c.dataset.secteur===s)&&(!t||c.dataset.tel===t);c.classList.toggle('cache',!ok);});}
-if(champ)champ.addEventListener('input',appliquer);if(sect)sect.addEventListener('change',appliquer);if(tel)tel.addEventListener('change',appliquer);
+var filtre='';var champ=document.querySelector('.recherche');var sect=document.getElementById('secteur');var tel=document.getElementById('tel');var src=document.getElementById('source');
+function appliquer(){var q=(champ&&champ.value||'').toLowerCase().trim();var s=sect?sect.value:'';var t=tel?tel.value:'';var o=src?src.value:'';document.querySelectorAll('.cible').forEach(function(c){var ok=(!q||c.dataset.recherche.indexOf(q)>=0)&&(!filtre||c.dataset.statut===filtre)&&(!s||c.dataset.secteur===s)&&(!t||c.dataset.tel===t)&&(!o||c.dataset.source===o);c.classList.toggle('cache',!ok);});}
+if(champ)champ.addEventListener('input',appliquer);[sect,tel,src].forEach(function(x){if(x)x.addEventListener('change',appliquer);});
 document.querySelectorAll('.puces button').forEach(function(b){b.addEventListener('click',function(){document.querySelectorAll('.puces button').forEach(function(x){x.classList.remove('actif')});b.classList.add('actif');filtre=b.dataset.filtre;appliquer();});});
 appliquer();
 if(history.replaceState&&location.search)history.replaceState(null,'',location.pathname);`;
   return page('Prospection · BIDOSS Boîte', STYLE_LISTE + STYLE_PROSPECTION, corps, script);
+}
+
+// ---------------------------------------------------------------------------
+// Ajouter une cible (formulaire, partage depuis Google Maps) ou importer une liste
+// ---------------------------------------------------------------------------
+
+const STYLE_AJOUT = `
+.formulaire{max-width:620px;margin:0 auto;padding:8px 16px 24px}
+.formulaire h2{font:600 15px Inter,system-ui,sans-serif;margin:22px 0 4px}
+.formulaire .aide{font-size:13px;color:var(--gris);margin:0 0 12px}
+.formulaire label{display:block;font:500 13px Inter,system-ui,sans-serif;color:var(--texte);margin:12px 0 5px}
+.formulaire input,.formulaire select,.formulaire textarea{width:100%;padding:10px 12px;border-radius:10px;border:1px solid #DADDDF;font:16px Inter,system-ui,sans-serif;background:#fff;outline:none}
+.formulaire input:focus,.formulaire select:focus,.formulaire textarea:focus{border-color:var(--petrole);box-shadow:0 0 0 3px rgba(7,85,96,.12)}
+.formulaire textarea{min-height:130px;resize:vertical}
+.formulaire button{margin-top:14px;width:100%;padding:12px;border:0;border-radius:22px;background:var(--petrole);color:#fff;font:600 15px Inter,system-ui,sans-serif;cursor:pointer}
+.formulaire .secondaire{background:#fff;color:var(--petrole);border:1px solid var(--petrole)}
+.formulaire .erreur{color:#B23A26;font-size:13.5px;margin:10px 0 0}
+.formulaire hr{border:0;border-top:1px solid var(--filet);margin:28px 0 4px}
+`;
+
+export function pageAjoutCible(
+  pre: { nom?: string; telephone?: string; lieu?: string; lien?: string; secteur?: Secteur; source?: 'partage' | 'manuel'; erreur?: string } = {},
+): Response {
+  const v = (x?: string) => echapper(x ?? '');
+  const options = (Object.keys(SECTEURS) as Secteur[])
+    .map((k) => `<option value="${k}"${(pre.secteur ?? '') === k ? ' selected' : ''}>${SECTEURS[k]}</option>`)
+    .join('');
+  const partage = pre.source === 'partage';
+  const corps = `
+<header class="entete"><span class="logo">${LOGO_SVG}</span><h1>${partage ? 'Nouvelle cible' : 'Ajouter'}</h1></header>
+<div class="formulaire">
+  ${pre.erreur ? `<p class="erreur">${v(pre.erreur)}</p>` : ''}
+  <form method="post" action="/boite/prospection/ajouter">
+    <input type="hidden" name="source" value="${partage ? 'partage' : 'manuel'}">
+    ${partage ? '<p class="aide">Reçue depuis Google Maps. Vérifiez le nom et ajoutez le numéro s’il manque (il figure sur la fiche Google Maps).</p>' : '<p class="aide">Une entreprise rencontrée, une carte de visite, un contact recommandé…</p>'}
+    <label for="nom">Nom de l’entreprise</label><input id="nom" name="nom" value="${v(pre.nom)}" required maxlength="120">
+    <label for="telephone">Téléphone ou WhatsApp</label><input id="telephone" name="telephone" value="${v(pre.telephone)}" inputmode="tel" placeholder="01 97 00 00 00">
+    <label for="secteur">Secteur</label><select id="secteur" name="secteur">${options}</select>
+    <label for="lieu">Quartier ou adresse</label><input id="lieu" name="lieu" value="${v(pre.lieu)}" maxlength="120" placeholder="Fidjrossè, Cadjèhoun…">
+    <label for="note">Note (facultatif)</label><input id="note" name="note" maxlength="500" placeholder="Recommandé par…, vu au salon…">
+    <input type="hidden" name="lien" value="${v(pre.lien)}">
+    <button type="submit">Ajouter à la prospection</button>
+  </form>
+  ${
+    partage
+      ? ''
+      : `<hr>
+  <h2>Importer une liste</h2>
+  <p class="aide">Une entreprise par ligne : <strong>Nom ; téléphone ; quartier</strong>. Le secteur est deviné d’après le nom. Pratique pour un annuaire ou un fichier Excel copié-collé.</p>
+  <form method="post" action="/boite/prospection/importer">
+    <textarea name="liste" placeholder="Maquis Chez Rose ; 97 11 22 33 ; Fidjrossè&#10;Pharmacie de l’Étoile ; 01 66 44 22 11 ; Cadjèhoun"></textarea>
+    <button class="secondaire" type="submit">Importer la liste</button>
+  </form>`
+  }
+</div>
+${navigation('prospection')}`;
+  return page('Ajouter une cible · BIDOSS Boîte', STYLE_LISTE + STYLE_AJOUT, corps);
 }
 
 export { lienWhatsApp };

@@ -6,7 +6,9 @@
  * WhatsApp, un par un, avec le message prérempli (le numéro de l'agence ne démarche jamais).
  */
 
-export type Secteur = 'restauration' | 'hebergement' | 'sante' | 'commerce';
+export type Secteur = 'restauration' | 'hebergement' | 'sante' | 'commerce' | 'autre';
+/** D'où vient la cible. */
+export type Source = 'carte' | 'google' | 'partage' | 'manuel' | 'relance';
 export type StatutCible = 'a_contacter' | 'contacte' | 'a_repondu' | 'client' | 'pas_interesse';
 
 export interface Cible {
@@ -26,13 +28,28 @@ export interface Cible {
   note: string;
   ajouteLe: number;
   majLe: number;
+  /** Absent sur les premières cibles : OpenStreetMap. */
+  source?: Source;
+  /** Lien Google Maps ou partagé, s'il y en a un. */
+  lien?: string;
+  /** Message prérempli propre à cette cible (relances) ; sinon message d'approche du secteur. */
+  message?: string;
 }
+
+export const SOURCES: Record<Source, string> = {
+  carte: 'Carte',
+  google: 'Google',
+  partage: 'Partagé',
+  manuel: 'Ajouté',
+  relance: 'Relance',
+};
 
 export const SECTEURS: Record<Secteur, string> = {
   restauration: 'Restaurants, maquis, bars',
   hebergement: 'Hôtels et résidences',
   sante: 'Santé',
   commerce: 'Écoles, boutiques, salons',
+  autre: 'Autre',
 };
 
 export const STATUTS: Record<StatutCible, string> = {
@@ -146,6 +163,7 @@ export function lireOverpass(reponse: { elements?: ElementOsm[] }, maintenant: n
       note: '',
       ajouteLe: maintenant,
       majLe: maintenant,
+      source: 'carte',
     });
   }
   return cibles;
@@ -180,10 +198,13 @@ const ACCROCHES: Record<Secteur, string> = {
     'Quand un patient cherche une pharmacie ou une clinique ouverte près de chez lui, il regarde d’abord Google. Une fiche Google à jour et un petit site vous rendent faciles à trouver, avec vos horaires et votre numéro.',
   commerce:
     'Vos clients regardent souvent sur Internet avant de venir. Un site ou une page soignée avec vos produits, vos prix et un bouton WhatsApp peut vous apporter de nouveaux clients.',
+  autre:
+    'Aujourd’hui, vos futurs clients vous cherchent d’abord sur Internet. Un site simple, une fiche Google et un bouton WhatsApp peuvent vous en amener de nouveaux chaque semaine.',
 };
 
 /** Message d'approche prérempli, à relire et envoyer depuis le WhatsApp du responsable. */
-export function messageApproche(c: Pick<Cible, 'nom' | 'secteur'>, nomResponsable: string): string {
+export function messageApproche(c: Pick<Cible, 'nom' | 'secteur'> & { message?: string }, nomResponsable: string): string {
+  if (c.message) return c.message;
   return [
     `Bonjour ${c.nom} 👋`,
     '',
@@ -200,4 +221,81 @@ export function messageApproche(c: Pick<Cible, 'nom' | 'secteur'>, nomResponsabl
 /** Lien qui ouvre WhatsApp avec le message déjà écrit (envoi par le responsable lui-même). */
 export function lienWhatsApp(telephone: string, message: string): string {
   return `https://wa.me/${telephone}?text=${encodeURIComponent(message)}`;
+}
+
+// ---------------------------------------------------------------------------
+// Ajout à la main, import d'une liste, partage depuis Google Maps
+// ---------------------------------------------------------------------------
+
+const MOTS_SECTEUR: Array<[RegExp, Secteur]> = [
+  [/restau|maquis|bar\b|buvette|caf[ée]|fast.?food|grill|pizz|cuisine|traiteur/i, 'restauration'],
+  [/h[ôo]tel|r[ée]sidence|auberge|lodge|guest|appart|motel/i, 'hebergement'],
+  [/pharma|clinique|cabinet|m[ée]dic|sant[ée]|dentist|h[ôo]pital|laboratoire|optique/i, 'sante'],
+  [/[ée]cole|coll[èe]ge|lyc[ée]e|cr[èe]che|institut|salon|coiff|beaut[ée]|boutique|magasin|shop|supermarch|commerce|quincaill|couture|mode/i, 'commerce'],
+];
+
+/** Devine le secteur à partir d'un nom ou d'une catégorie ; « autre » si rien ne correspond. */
+export function devinerSecteur(texte: string): Secteur {
+  for (const [motif, secteur] of MOTS_SECTEUR) if (motif.test(texte)) return secteur;
+  return 'autre';
+}
+
+/** Identifiant court et unique pour une cible ajoutée à la main. */
+export function idManuel(maintenant: number): string {
+  return `m${maintenant.toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+}
+
+/** Une cible créée à la main (formulaire, liste importée, partage). */
+export function cibleManuelle(
+  champs: { nom: string; telephone?: string; secteur?: Secteur; lieu?: string; lien?: string; note?: string },
+  source: Source,
+  maintenant: number,
+): Cible | null {
+  const nom = champs.nom.trim().slice(0, 120);
+  if (!nom) return null;
+  return {
+    id: idManuel(maintenant),
+    nom,
+    secteur: champs.secteur ?? devinerSecteur(nom),
+    categorie: SECTEURS[champs.secteur ?? devinerSecteur(nom)],
+    lieu: (champs.lieu ?? '').trim().slice(0, 120) || 'Cotonou',
+    telephone: telephoneBenin(champs.telephone),
+    siteWeb: '',
+    lat: 0,
+    lon: 0,
+    statut: 'a_contacter',
+    note: (champs.note ?? '').trim().slice(0, 500),
+    ajouteLe: maintenant,
+    majLe: maintenant,
+    source,
+    ...(champs.lien && /^https:\/\//.test(champs.lien) ? { lien: champs.lien.slice(0, 500) } : {}),
+  };
+}
+
+/**
+ * Liste collée, une entreprise par ligne : « Nom ; téléphone ; quartier ».
+ * Le secteur est deviné d'après le nom. Les lignes sans nom sont ignorées.
+ */
+export function lireImport(texte: string, maintenant: number): Cible[] {
+  const cibles: Cible[] = [];
+  for (const ligne of texte.split(/\r?\n/).slice(0, 500)) {
+    const [nom = '', telephone = '', lieu = ''] = ligne.split(/[;\t]/).map((x) => x.trim());
+    const c = cibleManuelle({ nom, telephone, lieu }, 'manuel', maintenant + cibles.length);
+    if (c) cibles.push(c);
+  }
+  return cibles;
+}
+
+/**
+ * Ce que Google Maps envoie quand on « partage » un lieu vers l'application :
+ * en général le nom sur la première ligne, l'adresse ensuite, puis un lien maps.app.goo.gl.
+ */
+export function lirePartage(titre = '', texte = '', lien = ''): { nom: string; lieu: string; lien: string; telephone: string } {
+  const tout = [titre, texte, lien].join('\n');
+  const url = tout.match(/https:\/\/\S+/)?.[0] ?? '';
+  const lignes = [titre, ...texte.split(/\r?\n/)]
+    .map((l) => l.replace(/https:\/\/\S+/g, '').trim())
+    .filter(Boolean);
+  const telephone = tout.match(/(?:\+?229[\s.]?)?(?:01[\s.]?)?\d{2}[\s.]?\d{2}[\s.]?\d{2}[\s.]?\d{2}/)?.[0] ?? '';
+  return { nom: lignes[0] ?? '', lieu: lignes[1] ?? '', lien: url, telephone };
 }
