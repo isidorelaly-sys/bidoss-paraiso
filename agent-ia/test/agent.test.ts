@@ -156,7 +156,8 @@ describe('consignes', () => {
     assert.match(c, /01 54 88 88 81/);
     assert.match(c, /bidoss-paraiso\.pages\.dev/);
     assert.match(c, /Fiche Google/);
-    assert.match(c, /Ne donne jamais de prix/);
+    assert.match(c, /tu ne peux annoncer que ceux du bloc <catalogue>/);
+    assert.match(c, /Sans catalogue, ou pour un service marqué « sur devis », ne donne aucun prix/);
     assert.match(c, /Dixtri Textile/);
   });
   it('sont identiques à chaque appel (condition du cache)', () => {

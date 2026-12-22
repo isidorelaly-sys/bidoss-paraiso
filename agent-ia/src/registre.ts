@@ -2,6 +2,7 @@
  * Le fichier des prospects (une seule « boîte » pour toute l'agence).
  * Un client = une fiche : s'il précise sa demande, la fiche est complétée.
  */
+import { completer, type Catalogue } from './catalogue.ts';
 import type { Cible, StatutCible } from './prospection.ts';
 import { strategiePour } from './strategie.ts';
 import type { Prospect, ResumeConversation } from './types.ts';
@@ -221,4 +222,16 @@ export async function ciblePourTelephone(
     return { cible, nouvelle };
   }
   return null;
+}
+
+// ---------------------------------------------------------------------------
+// Offres et tarifs
+// ---------------------------------------------------------------------------
+
+export async function lireCatalogue(s: StockageListable): Promise<Catalogue> {
+  return completer(await s.get<Catalogue>('catalogue'));
+}
+
+export async function ecrireCatalogue(s: StockageListable, c: Catalogue): Promise<void> {
+  await s.put('catalogue', c);
 }

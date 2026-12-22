@@ -54,6 +54,8 @@ export interface Dependances {
    * La cible passe en « A répondu » ; `nouvelle` vaut vrai la première fois.
    */
   reponseProspection?(idClient: string): Promise<{ infos: InfosProspection; nouvelle: boolean } | null>;
+  /** Offres et tarifs à donner à l'agent (bloc <catalogue>), ou null s'il n'y en a pas. */
+  catalogue?(): Promise<string | null>;
   /** Met à jour la liste des conversations de la boîte de réception (facultatif, ne doit pas échouer). */
   indexer?(resume: ResumeConversation): Promise<void>;
   maintenant(): number;
@@ -203,9 +205,12 @@ export class Traitement {
       }
     }
 
+    const catalogue = this.d.catalogue ? await this.d.catalogue().catch(() => null) : null;
+
     const contexte: ContexteTour = {
       canal,
       ...(prospection ? { prospection } : {}),
+      ...(catalogue ? { catalogue } : {}),
       ...(etat.nomProfil ? { nomProfil: etat.nomProfil } : {}),
       maintenant: new Date(this.d.maintenant()),
       ...(etat.prospectLe ? { prospectLe: etat.prospectLe } : {}),

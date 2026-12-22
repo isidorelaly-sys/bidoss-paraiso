@@ -9,6 +9,7 @@
  * Accès : le mot de passe ADMIN_TOKEN, saisi une fois ; le navigateur garde
  * ensuite un cookie (HttpOnly, Secure, SameSite=Strict) valable 30 jours.
  */
+import { aDesTarifs, type Catalogue } from './catalogue.ts';
 import { SERVICES_OFFRE, strategieClient } from './strategie.ts';
 import { lienWhatsApp, messageApproche, SECTEURS, SOURCES, STATUTS, telephoneLisible, typeLigne, whatsappPossible, type Cible, type Secteur } from './prospection.ts';
 import type { Canal, EtatConversation, ResumeConversation, Tour } from './types.ts';
@@ -240,8 +241,8 @@ body{padding-bottom:calc(76px + env(safe-area-inset-bottom))}
 .vide strong{display:block;color:var(--encre);font-weight:600;margin-bottom:4px}
 .cache{display:none!important}
 .navigation{position:fixed;left:0;right:0;bottom:0;z-index:6;background:#fff;border-top:1px solid #EEF0F1;padding:8px 0 calc(8px + env(safe-area-inset-bottom));display:flex;justify-content:space-around}
-.navigation a,.navigation button{background:none;border:0;display:flex;flex-direction:column;align-items:center;gap:4px;color:#54656F;font:500 11px Inter,system-ui,sans-serif;cursor:pointer;min-width:70px}
-.navigation .pilule{width:56px;height:30px;border-radius:15px;display:grid;place-items:center}
+.navigation a,.navigation button{background:none;border:0;display:flex;flex-direction:column;align-items:center;gap:4px;color:#54656F;font:500 10.5px Inter,system-ui,sans-serif;cursor:pointer;min-width:58px}
+.navigation .pilule{width:50px;height:30px;border-radius:15px;display:grid;place-items:center}
 .navigation svg{width:22px;height:22px}
 .navigation .actif{color:var(--petrole)}.navigation .actif .pilule{background:#D9ECEC}
 .navigation form{margin:0}
@@ -268,6 +269,7 @@ function avatarCouleur(r: { nomProfil?: string; idClient: string }, taille = 50)
 }
 
 const NAV_ICONES = {
+  offres: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.6 13.4l-7.2 7.2a2 2 0 0 1-2.8 0L2 12V2h10l8.6 8.6a2 2 0 0 1 0 2.8z"/><circle cx="7" cy="7" r="1.5"/></svg>',
   prospection: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.2" fill="currentColor"/></svg>',
   discussions: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg>',
   prospects: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="9" cy="8" r="4"/><path d="M2 21a7 7 0 0 1 14 0"/><path d="M16 4a4 4 0 0 1 0 8M22 21a7 7 0 0 0-4-6.3"/></svg>',
@@ -275,13 +277,14 @@ const NAV_ICONES = {
 };
 
 /** Barre du bas, commune aux pages de la boîte. */
-function navigation(actif: 'discussions' | 'prospection' | 'prospects'): string {
+function navigation(actif: 'discussions' | 'prospection' | 'prospects' | 'offres'): string {
   const lien = (cle: typeof actif, href: string, libelle: string) =>
     `<a class="${actif === cle ? 'actif' : ''}" href="${href}"><span class="pilule">${NAV_ICONES[cle]}</span>${libelle}</a>`;
   return `<nav class="navigation">
   ${lien('discussions', '/boite', 'Discussions')}
   ${lien('prospection', '/boite/prospection', 'Prospection')}
   ${lien('prospects', '/boite/prospects', 'Prospects')}
+  ${lien('offres', '/boite/offres', 'Offres')}
   <form method="post" action="/boite/deconnexion"><button type="submit"><span class="pilule">${NAV_ICONES.quitter}</span>Quitter</button></form>
 </nav>`;
 }
@@ -764,6 +767,82 @@ $('annuler').addEventListener('click',function(){if(!precedente)return;statut(pr
 afficher();`
     : '';
   return page('Feu vert · BIDOSS Boîte', STYLE_LISTE + STYLE_TOURNEE, corps, script);
+}
+
+// ---------------------------------------------------------------------------
+// Offres et tarifs (lus par l'agent)
+// ---------------------------------------------------------------------------
+
+const STYLE_OFFRES = `
+.offres{max-width:640px;margin:0 auto;padding:4px 16px 24px}
+.offres .intro{font-size:13.5px;color:var(--gris);margin:0 0 14px;line-height:1.5}
+.etat-catalogue{font-size:13px;border-radius:10px;padding:10px 12px;margin-bottom:14px}
+.etat-catalogue.vide{background:#FDF3DC;color:#7A5A00}
+.etat-catalogue.ok{background:#E1F1EC;color:#1F6B4B}
+.service{background:#fff;border:1px solid var(--filet);border-radius:14px;padding:14px;margin-bottom:12px}
+.service.inactif{opacity:.6}
+.service .titre{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.service h2{font:600 15.5px Inter,system-ui,sans-serif;margin:0}
+.interrupteur{display:flex;align-items:center;gap:6px;font-size:12.5px;color:var(--gris);white-space:nowrap}
+.service label,.global label{display:block;font:500 12.5px Inter,system-ui,sans-serif;color:var(--texte);margin:10px 0 4px}
+.service input[type=text],.global textarea,.service textarea{width:100%;padding:9px 11px;border-radius:9px;border:1px solid #DADDDF;font:15px Inter,system-ui,sans-serif;background:#fff;outline:none}
+.service textarea,.global textarea{min-height:58px;resize:vertical}
+.service input:focus,.service textarea:focus,.global textarea:focus{border-color:var(--petrole);box-shadow:0 0 0 3px rgba(7,85,96,.12)}
+.deux{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.global{background:#fff;border:1px solid var(--filet);border-radius:14px;padding:14px;margin-bottom:12px}
+.global h2{font:600 15.5px Inter,system-ui,sans-serif;margin:0}
+.enregistrer{position:sticky;bottom:calc(70px + env(safe-area-inset-bottom));width:100%;padding:13px;border:0;border-radius:24px;background:var(--petrole);color:#fff;font:600 15px Inter,system-ui,sans-serif;cursor:pointer;box-shadow:0 6px 16px rgba(7,85,96,.3)}
+.aide-champ{font-size:12px;color:var(--gris-clair);margin-top:3px}
+.offres ::placeholder{color:#B9C0C3;font-style:italic}
+@media (max-width:480px){.deux{grid-template-columns:1fr;gap:0}}
+`;
+
+const EXEMPLES: Record<string, { prix: string; delai: string; inclus: string }> = {
+  logo: { prix: 'à partir de 50 000 F', delai: '5 à 7 jours', inclus: '3 propositions, 2 retouches, fichiers pour impression et réseaux' },
+  site_web: { prix: 'à partir de 250 000 F', delai: '2 à 3 semaines', inclus: 'site de 5 pages, version mobile, bouton WhatsApp, 1 an d’hébergement' },
+  fiche_google: { prix: 'à partir de 25 000 F', delai: '3 à 5 jours', inclus: 'création ou reprise, photos, horaires, catégories' },
+  reseaux_sociaux: { prix: 'à partir de 75 000 F par mois', delai: 'démarrage sous 1 semaine', inclus: '12 publications par mois, visuels, réponses aux commentaires' },
+  video_motion_design: { prix: 'à partir de 60 000 F', delai: '1 à 2 semaines', inclus: 'vidéo de 30 secondes, musique, sous-titres' },
+  agent_ia: { prix: 'à partir de 100 000 F + abonnement mensuel', delai: '1 à 2 semaines', inclus: 'agent WhatsApp, boîte de réception, alertes' },
+};
+
+export function pageOffres(c: Catalogue, message = ''): Response {
+  const v = (x: string) => echapper(x);
+  const services = c.offres
+    .map((o) => {
+      const ex = EXEMPLES[o.service] ?? { prix: '', delai: '', inclus: '' };
+      return `<section class="service${o.actif ? '' : ' inactif'}">
+  <div class="titre"><h2>${v(o.nom)}</h2><label class="interrupteur" style="margin:0"><input type="checkbox" name="${o.service}:actif" value="oui"${o.actif ? ' checked' : ''}> Proposé</label></div>
+  <div class="deux">
+    <div><label for="${o.service}-prix">Prix</label><input type="text" id="${o.service}-prix" name="${o.service}:prix" value="${v(o.prix)}" placeholder="ex. ${v(ex.prix)}" maxlength="120"></div>
+    <div><label for="${o.service}-delai">Délai</label><input type="text" id="${o.service}-delai" name="${o.service}:delai" value="${v(o.delai)}" placeholder="ex. ${v(ex.delai)}" maxlength="80"></div>
+  </div>
+  <label for="${o.service}-inclus">Ce qui est inclus</label><textarea id="${o.service}-inclus" name="${o.service}:inclus" maxlength="400" placeholder="ex. ${v(ex.inclus)}">${v(o.inclus)}</textarea>
+</section>`;
+    })
+    .join('\n');
+  const etat = aDesTarifs(c)
+    ? '<div class="etat-catalogue ok">L’agent annonce les prix et délais renseignés ci-dessous. Les champs vides restent « sur devis ».</div>'
+    : '<div class="etat-catalogue vide">Aucun prix renseigné : l’agent répond « sur devis » pour tout. Les textes grisés ne sont que des exemples, ils ne sont pas enregistrés.</div>';
+  const corps = `
+<header class="entete"><span class="logo">${LOGO_SVG}</span><h1>Offres et tarifs</h1>${c.majLe ? `<p>Modifié ${echapper(quand(c.majLe, Date.now()))}</p>` : ''}</header>
+<form class="offres" method="post" action="/boite/offres">
+  <p class="intro">Ce que l’agent IA peut annoncer aux clients. Il reprend vos prix et délais <strong>mot pour mot</strong>, précise toujours que le devis gratuit fixe le prix exact, et ne propose jamais de remise. Laissez un champ vide pour qu’il réponde « sur devis ». Décochez « Proposé » pour un service que vous ne faites pas en ce moment.</p>
+  ${etat}
+  ${services}
+  <section class="global">
+    <h2>Paiement et conditions</h2>
+    <label for="paiement">Modalités de paiement</label>
+    <textarea id="paiement" name="paiement" maxlength="400" placeholder="ex. 50 % à la commande, le solde à la livraison. Mobile Money (MTN, Moov) ou virement.">${v(c.paiement)}</textarea>
+    <label for="conditions">Autres conditions</label>
+    <textarea id="conditions" name="conditions" maxlength="600" placeholder="ex. Devis gratuit sous 24 h. Retouches incluses. Hébergement et nom de domaine compris la première année.">${v(c.conditions)}</textarea>
+    <p class="aide-champ">L’agent ne demande jamais de paiement lui-même : il explique seulement les modalités.</p>
+  </section>
+  <button class="enregistrer" type="submit">Enregistrer</button>
+</form>
+${navigation('offres')}
+${toast(message)}`;
+  return page('Offres et tarifs · BIDOSS Boîte', STYLE_LISTE + STYLE_OFFRES, corps, 'if(history.replaceState&&location.search)history.replaceState(null,"",location.pathname);');
 }
 
 export { lienWhatsApp };

@@ -21,6 +21,7 @@ import {
   pageConversation,
   pageAjoutCible,
   pageListe,
+  pageOffres,
   pageTournee,
   pageProspection,
   redirection,
@@ -47,10 +48,13 @@ import { executerCommande, type Pilotage } from './commandes.ts';
 import { reglages, type Env } from './config.ts';
 import { construireConsignes } from './consignes.ts';
 import { enBase64, lireWebhook, signalerLecture, signatureValide, type AccesMeta, type Fichier } from './meta.ts';
+import { aDesTarifs, decrireCatalogue, lireFormulaire, type Catalogue } from './catalogue.ts';
 import {
   ajouterCibles,
   ajouterProspect,
   ciblePourTelephone,
+  ecrireCatalogue,
+  lireCatalogue,
   compterRequetesGoogle,
   requetesGoogleRestantes,
   lireCible,
@@ -158,6 +162,12 @@ export class Registre extends DurableObject<Env> {
   async lireCible(id: string) {
     return lireCible(this.ctx.storage, id);
   }
+  async lireCatalogue() {
+    return lireCatalogue(this.ctx.storage);
+  }
+  async ecrireCatalogue(c: Catalogue) {
+    await ecrireCatalogue(this.ctx.storage, c);
+  }
   async ciblePourTelephone(telephone: string) {
     return ciblePourTelephone(this.ctx.storage, telephone);
   }
@@ -243,6 +253,10 @@ function dependances(env: Env, ctx: DurableObjectState): Dependances {
     ...(env.AI ? { transcrire: (f: Fichier) => transcrire(env, f) } : {}),
     ...(secours ? { secours } : {}),
     indexer: (resume) => registre(env).indexer(resume),
+    catalogue: async () => {
+      const c = (await registre(env).lireCatalogue()) as Catalogue;
+      return aDesTarifs(c) || c.offres.some((o) => !o.actif) || c.paiement || c.conditions ? decrireCatalogue(c) : null;
+    },
     reponseProspection: async (idClient) => {
       const r = await registre(env).ciblePourTelephone(telephoneBenin(idClient) || idClient);
       if (!r) return null;
@@ -359,6 +373,13 @@ async function boite(req: Request, url: URL, env: Env): Promise<Response> {
     return url.pathname.endsWith('.csv') ? csvProspects(liste) : pageProspects(liste);
   }
 
+  if (url.pathname === '/boite/offres' && req.method === 'GET') {
+    return pageOffres((await registre(env).lireCatalogue()) as Catalogue, url.searchParams.get('m') ?? '');
+  }
+  if (url.pathname === '/boite/offres' && req.method === 'POST') {
+    await registre(env).ecrireCatalogue(lireFormulaire(await req.formData(), Date.now()));
+    return redirection(`/boite/offres?m=${encodeURIComponent('Enregistré : l’agent utilise ces offres dès le prochain message.')}`);
+  }
   if (url.pathname === '/boite/partage' && req.method === 'GET') {
     const p = lirePartage(url.searchParams.get('titre') ?? '', url.searchParams.get('texte') ?? '', url.searchParams.get('lien') ?? '');
     return pageAjoutCible({ ...p, secteur: devinerSecteur(`${p.nom} ${p.lieu}`), source: 'partage' });

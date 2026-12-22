@@ -48,7 +48,9 @@ Tu remplaces l'assistant habituel pendant une courte panne. Tu n'as aucun outil 
 
 /** Construit la conversation au format des modèles de Workers AI (texte seulement). */
 export function messagesSecours(o: Omit<OptionsSecours, 'lancer' | 'modele'>): MessageSecours[] {
-  const systeme = [o.consignes, consignesSecours(o.nomResponsable), decrireContexte(o.contexte, o.nomResponsable)].join('\n\n');
+  // Pas de tarifs pour le secours : il n'en donne jamais (filtre plus bas).
+  const { catalogue: _sansTarifs, ...contexte } = o.contexte;
+  const systeme = [o.consignes, consignesSecours(o.nomResponsable), decrireContexte(contexte, o.nomResponsable)].join('\n\n');
   const messages: MessageSecours[] = [{ role: 'system', content: systeme }];
   for (const m of versMessagesApi(o.historique.slice(-TOURS_MAX), o.nomResponsable)) {
     if (typeof m.content === 'string' && (m.role === 'user' || m.role === 'assistant')) {
