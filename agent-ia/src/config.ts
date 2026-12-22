@@ -34,6 +34,8 @@ export interface Env {
   EFFORT?: string;
   GRAPH_VERSION?: string;
   PAUSE_HEURES?: string;
+  /** Relance automatique d'un client silencieux, en heures après la réponse de l'agent (0 = désactivée). */
+  RELANCE_HEURES?: string;
   DELAI_REGROUPEMENT_MS?: string;
   AGENT_ACTIF?: string;
   MODELE_SECOURS?: string;
@@ -49,6 +51,7 @@ export const reglages = (env: Env) => ({
   effort: (env.EFFORT?.trim() || 'low') as 'low' | 'medium' | 'high' | 'xhigh' | 'max',
   graph: `${(env.GRAPH_URL || 'https://graph.facebook.com').replace(/\/$/, '')}/${env.GRAPH_VERSION?.trim() || 'v24.0'}`,
   pauseHeures: nombre(env.PAUSE_HEURES, 12),
+  relanceHeures: env.RELANCE_HEURES?.trim() === '0' ? 0 : nombre(env.RELANCE_HEURES, 3),
   delaiRegroupementMs: nombre(env.DELAI_REGROUPEMENT_MS, 2500),
   nomResponsable: env.NOM_RESPONSABLE?.trim() || 'Isidore',
   actif: (env.AGENT_ACTIF ?? 'oui').trim().toLowerCase() !== 'non',

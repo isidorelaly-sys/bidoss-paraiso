@@ -56,12 +56,59 @@ export interface Dependances {
   reponseProspection?(idClient: string): Promise<{ infos: InfosProspection; nouvelle: boolean } | null>;
   /** Offres et tarifs à donner à l'agent (bloc <catalogue>), ou null s'il n'y en a pas. */
   catalogue?(): Promise<string | null>;
+  /**
+   * Relance automatique : délai après la dernière réponse de l'agent, si le client se tait.
+   * Absent ou 0 : pas de relance.
+   */
+  relanceApresMs?: number;
   /** Met à jour la liste des conversations de la boîte de réception (facultatif, ne doit pas échouer). */
   indexer?(resume: ResumeConversation): Promise<void>;
   maintenant(): number;
 }
 
 export type Issue = 'doublon' | 'commande' | 'inactif' | 'pause' | 'en_attente';
+
+/** Une relance part entre 8 h et 20 h au Bénin (UTC+1), et au plus tard 23 h après le dernier message du client. */
+const RELANCE_DEBUT_H = 8;
+const RELANCE_FIN_H = 20;
+const RELANCE_FENETRE_MS = 23 * 3600_000; // la fenêtre gratuite de WhatsApp et Messenger est de 24 h
+const BENIN_MS = 3600_000;
+
+/**
+ * Heure de la relance : `apresMs` après la réponse de l'agent, décalée à 8 h 30 si elle tombe la nuit.
+ * Null si elle sortirait de la fenêtre de 24 h ouverte par le dernier message du client.
+ */
+export function heureRelance(dernierClient: number, reponse: number, apresMs: number): number | null {
+  let t = reponse + apresMs;
+  const local = new Date(t + BENIN_MS);
+  const h = local.getUTCHours();
+  if (h < RELANCE_DEBUT_H || h >= RELANCE_FIN_H) {
+    const jour = Date.UTC(local.getUTCFullYear(), local.getUTCMonth(), local.getUTCDate() + (h >= RELANCE_FIN_H ? 1 : 0), RELANCE_DEBUT_H, 30);
+    t = jour - BENIN_MS;
+  }
+  return t <= dernierClient + RELANCE_FENETRE_MS ? t : null;
+}
+
+/** Le client a clos la discussion : pas de relance. */
+export function finDeDiscussion(texte: string): boolean {
+  return /\b(au revoir|bonne (nuit|journée|soirée)|pas intéress|non merci|ça ira|ca ira|plus tard|stop|laissez|ne m'écrivez|je vais réfléchir|je reviens vers vous|je vous recontacte|je vous rappelle)/i.test(texte) || /^\s*(merci|ok merci|d'accord merci|merci beaucoup|ok)[\s.!👍🙏]*$/i.test(texte);
+}
+
+function prenomPour(nom?: string): string {
+  const p = (nom ?? '').trim().split(/\s+/)[0] ?? '';
+  return /^[A-Za-zÀ-ÿ'-]{2,20}$/.test(p) ? ` ${p}` : '';
+}
+
+/** Relance écrite sans IA, quand Claude n'est pas disponible. */
+export function relanceModele(e: EtatConversation): string {
+  const bonjour = `Bonjour${prenomPour(e.nomProfil)} !`;
+  return e.prospectLe
+    ? `${bonjour} Votre demande est bien prise en compte. Avez-vous d'autres précisions à ajouter pour votre devis ? Je suis là si vous avez une question.`
+    : `${bonjour} Je reviens vers vous au sujet de votre projet : avez-vous une question ? Je peux aussi vous préparer un devis gratuit, il suffit de me répondre ici.`;
+}
+
+const CONSIGNE_RELANCE =
+  "[Relance automatique : la personne n'a pas répondu à ton dernier message depuis quelques heures. Écris UNE relance courte (2 phrases au plus, moins de 40 mots), chaleureuse et sans insistance, qui rappelle son projet et pose une question simple pour avancer. Ne répète pas ton message précédent. Si la discussion était terminée (elle a dit au revoir, n'est pas intéressée, a obtenu ce qu'elle voulait ou attend un retour de l'équipe), réponds exactement PAS_DE_RELANCE.]";
 
 const ALERTE_REPETEE_APRES_MS = 2 * 60 * 60 * 1000; // pas plus d'une alerte « reprendre la main » toutes les 2 h
 const MEDIAS_MAX = 4;
@@ -286,9 +333,86 @@ export class Traitement {
         await this.d.alerter(`Réponse de l'agent non envoyée à ${nomAffiche(etat)} (${nomCanal(canal)}) : ${(e as Error).message}`);
       }
     }
-    await this.modifier(canal, idClient, (e) => {
+    const apres = await this.modifier(canal, idClient, (e) => {
       for (const [role, t] of toursAjoutes) ajouterTour(e, role, t, this.d.maintenant());
     });
+    await this.prevoirRelance(apres);
+  }
+
+  // -------------------------------------------------------------------------
+  // Relance automatique (une seule, si le client se tait après une réponse de l'agent)
+  // -------------------------------------------------------------------------
+
+  private async prevoirRelance(e: EtatConversation): Promise<void> {
+    await this.d.stockage.delete('relance');
+    const apresMs = this.d.relanceApresMs ?? 0;
+    const dernier = e.tours.at(-1);
+    const client = e.tours.findLast((t) => t.role === 'client');
+    if (!apresMs || dernier?.role !== 'agent' || !client || finDeDiscussion(client.texte)) return;
+    const a = heureRelance(client.date, dernier.date, apresMs);
+    if (a) await this.d.stockage.put('relance', { a, pour: client.date });
+  }
+
+  /** Heure de la relance prévue, s'il y en a une. */
+  async relancePrevue(): Promise<number | null> {
+    return (await this.d.stockage.get<{ a: number }>('relance'))?.a ?? null;
+  }
+
+  /** À appeler au réveil : envoie la relance si elle est due et toujours utile. Renvoie vrai si elle est partie. */
+  async relancer(): Promise<boolean> {
+    const r = await this.d.stockage.get<{ a: number; pour: number }>('relance');
+    const maintenant = this.d.maintenant();
+    if (!r || r.a > maintenant) return false;
+    await this.d.stockage.delete('relance');
+    const etat = await this.d.stockage.get<EtatConversation>('etat');
+    if (!etat || !this.d.actif || this.enPause(etat)) return false;
+    const client = etat.tours.findLast((t) => t.role === 'client');
+    // Le client a répondu, un humain a écrit, ou la fenêtre de 24 h va se fermer : on ne relance pas.
+    if (etat.tours.at(-1)?.role !== 'agent' || !client || client.date !== r.pour) return false;
+    if (maintenant - client.date > RELANCE_FENETRE_MS) return false;
+    // L'équipe a été prévenue après ce message : c'est elle qui reprend, pas de relance automatique.
+    if (etat.responsablePrevenuLe && etat.responsablePrevenuLe >= client.date) return false;
+
+    let texte = '';
+    try {
+      const catalogue = this.d.catalogue ? await this.d.catalogue().catch(() => null) : null;
+      const resultat = await faireRepondre({
+        appelClaude: this.d.appelClaude,
+        consignes: this.d.consignes,
+        modele: this.d.modele,
+        effort: this.d.effort,
+        nomResponsable: this.d.nomResponsable,
+        historique: etat.tours,
+        entree: { texte: CONSIGNE_RELANCE, medias: [] },
+        contexte: {
+          canal: etat.canal,
+          ...(catalogue ? { catalogue } : {}),
+          ...(etat.nomProfil ? { nomProfil: etat.nomProfil } : {}),
+          maintenant: new Date(maintenant),
+          ...(etat.prospectLe ? { prospectLe: etat.prospectLe } : {}),
+          premierMessage: false,
+        },
+        executerOutil: async () => "Pas d'outil pendant une relance : écris seulement le message.",
+      });
+      texte = resultat.refus ? '' : resultat.reponse.trim();
+      if (!texte || texte.includes('PAS_DE_RELANCE')) return false;
+    } catch (e) {
+      if (!claudeInutilisable(e)) {
+        console.error('Relance non rédigée :', e);
+        return false;
+      }
+      texte = relanceModele(etat); // sans crédit Claude : message type, sans prix ni promesse
+    }
+
+    const message = adapterFormat(texte, etat.canal);
+    try {
+      await envoyerTexte(this.d.acces, etat.canal, etat.idClient, message);
+    } catch (e) {
+      console.error('Relance non envoyée :', e);
+      return false;
+    }
+    await this.modifier(etat.canal, etat.idClient, (e) => ajouterTour(e, 'agent', message, this.d.maintenant()));
+    return true;
   }
 
   // -------------------------------------------------------------------------
@@ -351,7 +475,10 @@ export class Traitement {
   /** Lit l'état, applique la modification et l'enregistre aussitôt. */
   private async modifier(canal: Canal, idClient: string, fn: (e: EtatConversation) => void): Promise<EtatConversation> {
     const e = (await this.d.stockage.get<EtatConversation>('etat')) ?? nouvelEtat(canal, idClient, this.d.maintenant());
+    const pauseAvant = e.pauseJusqua;
     fn(e);
+    // Un humain prend la main (pause, réponse depuis l'application ou la boîte) : plus de relance automatique.
+    if (e.pauseJusqua && e.pauseJusqua !== pauseAvant) await this.d.stockage.delete('relance');
     e.majLe = this.d.maintenant();
     await this.d.stockage.put('etat', e);
     if (this.d.indexer) await this.d.indexer(resumer(e)).catch((err) => console.warn('Boîte de réception non mise à jour :', err));
