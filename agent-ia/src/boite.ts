@@ -9,6 +9,7 @@
  * Accès : le mot de passe ADMIN_TOKEN, saisi une fois ; le navigateur garde
  * ensuite un cookie (HttpOnly, Secure, SameSite=Strict) valable 30 jours.
  */
+import { lienWhatsApp, messageApproche, SECTEURS, STATUTS, telephoneLisible, type Cible } from './prospection.ts';
 import type { Canal, EtatConversation, ResumeConversation, Tour } from './types.ts';
 
 export const FENETRE_MS = 24 * 3600_000;
@@ -238,7 +239,7 @@ body{padding-bottom:calc(76px + env(safe-area-inset-bottom))}
 .vide strong{display:block;color:var(--encre);font-weight:600;margin-bottom:4px}
 .cache{display:none!important}
 .navigation{position:fixed;left:0;right:0;bottom:0;z-index:6;background:#fff;border-top:1px solid #EEF0F1;padding:8px 0 calc(8px + env(safe-area-inset-bottom));display:flex;justify-content:space-around}
-.navigation a,.navigation button{background:none;border:0;display:flex;flex-direction:column;align-items:center;gap:4px;color:#54656F;font:500 11.5px Inter,system-ui,sans-serif;cursor:pointer;min-width:80px}
+.navigation a,.navigation button{background:none;border:0;display:flex;flex-direction:column;align-items:center;gap:4px;color:#54656F;font:500 11px Inter,system-ui,sans-serif;cursor:pointer;min-width:70px}
 .navigation .pilule{width:56px;height:30px;border-radius:15px;display:grid;place-items:center}
 .navigation svg{width:22px;height:22px}
 .navigation .actif{color:var(--petrole)}.navigation .actif .pilule{background:#D9ECEC}
@@ -266,10 +267,23 @@ function avatarCouleur(r: { nomProfil?: string; idClient: string }, taille = 50)
 }
 
 const NAV_ICONES = {
+  prospection: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.2" fill="currentColor"/></svg>',
   discussions: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg>',
   prospects: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="9" cy="8" r="4"/><path d="M2 21a7 7 0 0 1 14 0"/><path d="M16 4a4 4 0 0 1 0 8M22 21a7 7 0 0 0-4-6.3"/></svg>',
   quitter: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="M16 17l5-5-5-5"/><path d="M21 12H9"/></svg>',
 };
+
+/** Barre du bas, commune aux pages de la boîte. */
+function navigation(actif: 'discussions' | 'prospection' | 'prospects'): string {
+  const lien = (cle: typeof actif, href: string, libelle: string) =>
+    `<a class="${actif === cle ? 'actif' : ''}" href="${href}"><span class="pilule">${NAV_ICONES[cle]}</span>${libelle}</a>`;
+  return `<nav class="navigation">
+  ${lien('discussions', '/boite', 'Discussions')}
+  ${lien('prospection', '/boite/prospection', 'Prospection')}
+  ${lien('prospects', '/boite/prospects', 'Prospects')}
+  <form method="post" action="/boite/deconnexion"><button type="submit"><span class="pilule">${NAV_ICONES.quitter}</span>Quitter</button></form>
+</nav>`;
+}
 
 export function pageListe(conversations: ResumeConversation[], maintenant: number, nomResponsable = ''): Response {
   let aTraiter = 0;
@@ -323,11 +337,7 @@ ${
 <main id="liste">${lignes}</main>`
     : `<div class="vide"><strong>Aucune conversation pour l’instant</strong>Elles apparaîtront ici dès le prochain message d’un client.</div>`
 }
-<nav class="navigation">
-  <a class="actif" href="/boite"><span class="pilule">${NAV_ICONES.discussions}</span>Discussions</a>
-  <a href="/boite/prospects"><span class="pilule">${NAV_ICONES.prospects}</span>Prospects</a>
-  <form method="post" action="/boite/deconnexion"><button type="submit"><span class="pilule">${NAV_ICONES.quitter}</span>Quitter</button></form>
-</nav>`;
+${navigation('discussions')}`;
 
   // Recherche, filtres, et mise à jour de la liste toutes les 20 s sans recharger la page.
   const script = `
@@ -450,3 +460,115 @@ if(history.replaceState&&location.search)history.replaceState(null,'',location.p
 setInterval(function(){if(document.hidden||(z&&z.value))return;var auBas=window.innerHeight+window.scrollY>=document.body.scrollHeight-80;fetch(location.pathname,{credentials:'same-origin'}).then(function(r){return r.ok?r.text():null}).then(function(t){if(!t)return;var d=new DOMParser().parseFromString(t,'text/html');var n=d.getElementById('fil'),a=document.getElementById('fil');if(n&&a&&n.innerHTML!==a.innerHTML){a.innerHTML=n.innerHTML;if(auBas)bas();}}).catch(function(){});},10000);`;
   return page(`${nom(etat)} · BIDOSS Boîte`, STYLE_CONVERSATION, corps, script);
 }
+
+// ---------------------------------------------------------------------------
+// Prospection
+// ---------------------------------------------------------------------------
+
+const STYLE_PROSPECTION = `
+.actions-haut{max-width:820px;margin:0 auto;padding:4px 16px 0;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.actions-haut p{margin:0;font-size:12.5px;color:var(--gris);flex:1;min-width:180px}
+.chercher{border:0;border-radius:20px;background:var(--petrole);color:#fff;font:600 13.5px Inter,system-ui,sans-serif;padding:9px 16px;cursor:pointer}
+.chercher:disabled{opacity:.6}
+.selecteur{border:0;border-radius:16px;background:#F0F2F2;color:#54656F;font:500 13.5px Inter,system-ui,sans-serif;padding:6px 10px;flex:none}
+.cible{display:flex;gap:13px;padding:12px 16px;max-width:820px;margin:0 auto;border-bottom:1px solid #EEF0F1}
+.cible .milieu{flex:1;min-width:0}
+.cible .nom{font:600 15.5px Inter,system-ui,sans-serif;color:#111B21}
+.cible .detail{font-size:13px;color:#667781;margin-top:1px}
+.cible .tel{font-size:13px;color:var(--texte);margin-top:2px}
+.cible .boutons{display:flex;gap:8px;margin-top:9px;flex-wrap:wrap;align-items:center}
+.btn{display:inline-flex;align-items:center;gap:6px;border-radius:18px;padding:6px 12px;font:600 13px Inter,system-ui,sans-serif;border:1px solid #DADDDF;background:#fff;color:var(--texte);cursor:pointer}
+.btn.wa{background:#1FA855;border-color:#1FA855;color:#fff}
+.btn svg{width:15px;height:15px}
+.statut{border-radius:16px;border:1px solid #DADDDF;background:#fff;font:500 12.5px Inter,system-ui,sans-serif;padding:5px 8px;color:var(--texte)}
+.statut.s-a_repondu{border-color:var(--corail);color:#B23A26}
+.statut.s-client{border-color:#2E9E6B;color:#1F6B4B}
+.statut.s-contacte{border-color:var(--petrole);color:var(--petrole)}
+.statut.s-pas_interesse{color:var(--gris-clair)}
+details{margin-top:8px}
+details summary{font-size:12.5px;color:var(--petrole);cursor:pointer}
+details pre{white-space:pre-wrap;font:13px/1.45 Inter,system-ui,sans-serif;background:#F6F4EE;border-radius:10px;padding:10px 12px;margin:6px 0 0;color:var(--texte)}
+.sans-tel{font-size:12px;color:var(--gris-clair)}
+`;
+
+const ICONE_WA =
+  '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm4.5 12.1c-.2-.1-1.5-.7-1.7-.8s-.4-.1-.6.1-.7.8-.8 1-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.3-.4.2-.4.7-1.3a.5.5 0 0 0 0-.4l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5a1 1 0 0 0-.7.3 3 3 0 0 0-.9 2.2 5.2 5.2 0 0 0 1.1 2.7 11.8 11.8 0 0 0 4.5 4c1.7.7 2.3.8 3.1.7a2.6 2.6 0 0 0 1.7-1.2 2.1 2.1 0 0 0 .2-1.2c-.1-.1-.3-.2-.5-.3z"/></svg>';
+const ICONE_TEL =
+  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1.9.4 1.8.7 2.7a2 2 0 0 1-.5 2.1L8 9.8a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.7.7a2 2 0 0 1 1.7 2z"/></svg>';
+
+export function pageProspection(
+  cibles: Cible[],
+  maintenant: number,
+  nomResponsable: string,
+  derniere?: { date: number; trouvees: number; nouvelles: number },
+  message = '',
+): Response {
+  const compte = (st: string) => cibles.filter((c) => c.statut === st).length;
+  const lignes = cibles
+    .map((c) => {
+      const texte = messageApproche(c, nomResponsable || 'Isidore');
+      const ecrire = c.telephone
+        ? `<a class="btn wa" href="/boite/prospection/${encodeURIComponent(c.id)}/ecrire" target="_blank" rel="noopener">${ICONE_WA}Écrire</a><a class="btn" href="tel:+${c.telephone}">${ICONE_TEL}Appeler</a>`
+        : '<span class="sans-tel">Pas de numéro sur la carte</span>';
+      const options = (Object.keys(STATUTS) as Array<keyof typeof STATUTS>)
+        .map((st) => `<option value="${st}"${st === c.statut ? ' selected' : ''}>${STATUTS[st]}</option>`)
+        .join('');
+      const recherche = `${c.nom} ${c.categorie} ${c.lieu}`.toLowerCase();
+      return `<div class="cible" data-statut="${c.statut}" data-secteur="${c.secteur}" data-tel="${c.telephone ? 'oui' : 'non'}" data-recherche="${echapper(recherche)}">
+  ${avatarCouleur({ nomProfil: c.nom, idClient: c.id }, 44)}
+  <div class="milieu">
+    <div class="nom">${echapper(c.nom)}</div>
+    <div class="detail">${echapper(c.categorie)} · ${echapper(c.lieu)}</div>
+    ${c.telephone ? `<div class="tel">${echapper(telephoneLisible(c.telephone))}</div>` : ''}
+    <div class="boutons">
+      ${ecrire}
+      <form method="post" action="/boite/prospection/${encodeURIComponent(c.id)}/statut" style="margin:0"><select class="statut s-${c.statut}" name="statut" onchange="this.form.submit()" aria-label="Statut">${options}</select></form>
+    </div>
+    <details><summary>Voir le message</summary><pre>${echapper(texte)}</pre></details>
+  </div>
+</div>`;
+    })
+    .join('\n');
+
+  const infos = derniere
+    ? `Dernière recherche : ${echapper(quand(derniere.date, maintenant))} · ${derniere.nouvelles} nouvelle${derniere.nouvelles > 1 ? 's' : ''} cible${derniere.nouvelles > 1 ? 's' : ''}`
+    : 'Aucune recherche pour l’instant.';
+  const secteurs = (Object.keys(SECTEURS) as Array<keyof typeof SECTEURS>).map((k) => `<option value="${k}">${SECTEURS[k]}</option>`).join('');
+
+  const corps = `
+<header class="entete"><span class="logo">${LOGO_SVG}</span><h1>Prospection</h1><p>${cibles.length} cible${cibles.length > 1 ? 's' : ''}</p></header>
+<div class="actions-haut">
+  <p>Entreprises de Cotonou sans site web, trouvées sur OpenStreetMap. ${infos}</p>
+  <form method="post" action="/boite/prospection/chercher" style="margin:0" onsubmit="this.querySelector('button').disabled=true;this.querySelector('button').textContent='Recherche…'"><button class="chercher" type="submit">Chercher de nouvelles cibles</button></form>
+</div>
+${
+  cibles.length
+    ? `<div class="collant">
+  <input class="recherche" type="search" placeholder="Rechercher" aria-label="Rechercher une entreprise">
+  <div class="puces" id="puces">
+    <button class="actif" data-filtre="">Toutes</button>
+    <button data-filtre="a_contacter">À contacter<b>${compte('a_contacter')}</b></button>
+    <button data-filtre="a_repondu">A répondu${compte('a_repondu') ? `<b>${compte('a_repondu')}</b>` : ''}</button>
+    <button data-filtre="contacte">Contactés${compte('contacte') ? `<b>${compte('contacte')}</b>` : ''}</button>
+    <button data-filtre="client">Clients${compte('client') ? `<b>${compte('client')}</b>` : ''}</button>
+    <select class="selecteur" id="secteur" aria-label="Secteur"><option value="">Tous les secteurs</option>${secteurs}</select>
+    <select class="selecteur" id="tel" aria-label="Numéro"><option value="oui">Avec numéro</option><option value="">Tous</option></select>
+  </div>
+</div>
+<main>${lignes}</main>`
+    : '<div class="vide"><strong>Aucune cible pour l’instant</strong>Touchez « Chercher de nouvelles cibles » pour lancer la première recherche.</div>'
+}
+${navigation('prospection')}
+${toast(message)}`;
+
+  const script = `
+var filtre='';var champ=document.querySelector('.recherche');var sect=document.getElementById('secteur');var tel=document.getElementById('tel');
+function appliquer(){var q=(champ&&champ.value||'').toLowerCase().trim();var s=sect?sect.value:'';var t=tel?tel.value:'';document.querySelectorAll('.cible').forEach(function(c){var ok=(!q||c.dataset.recherche.indexOf(q)>=0)&&(!filtre||c.dataset.statut===filtre)&&(!s||c.dataset.secteur===s)&&(!t||c.dataset.tel===t);c.classList.toggle('cache',!ok);});}
+if(champ)champ.addEventListener('input',appliquer);if(sect)sect.addEventListener('change',appliquer);if(tel)tel.addEventListener('change',appliquer);
+document.querySelectorAll('.puces button').forEach(function(b){b.addEventListener('click',function(){document.querySelectorAll('.puces button').forEach(function(x){x.classList.remove('actif')});b.classList.add('actif');filtre=b.dataset.filtre;appliquer();});});
+appliquer();
+if(history.replaceState&&location.search)history.replaceState(null,'',location.pathname);`;
+  return page('Prospection · BIDOSS Boîte', STYLE_LISTE + STYLE_PROSPECTION, corps, script);
+}
+
+export { lienWhatsApp };

@@ -2,6 +2,7 @@
  * Le fichier des prospects (une seule « boîte » pour toute l'agence).
  * Un client = une fiche : s'il précise sa demande, la fiche est complétée.
  */
+import type { Cible, StatutCible } from './prospection.ts';
 import type { Prospect, ResumeConversation } from './types.ts';
 import type { Stockage } from './traitement.ts';
 
@@ -120,4 +121,53 @@ export async function listerConversations(s: StockageListable, limite = 200, mai
     else gardees.push(r);
   }
   return gardees.sort((a, b) => b.majLe - a.majLe).slice(0, limite);
+}
+
+// ---------------------------------------------------------------------------
+// Prospection : les entreprises trouvées sur OpenStreetMap et leur suivi.
+// ---------------------------------------------------------------------------
+
+/** Ajoute les nouvelles cibles ; celles déjà connues gardent leur statut et leur note. */
+export async function ajouterCibles(s: StockageListable, cibles: Cible[], maintenant = Date.now()): Promise<{ nouvelles: number; total: number }> {
+  let nouvelles = 0;
+  for (const c of cibles) {
+    const cle = `cible:${c.id}`;
+    const ancienne = await s.get<Cible>(cle);
+    if (ancienne) {
+      // Coordonnées et téléphone peuvent avoir été complétés sur la carte depuis.
+      await s.put(cle, { ...ancienne, nom: c.nom, categorie: c.categorie, lieu: c.lieu, telephone: c.telephone || ancienne.telephone, lat: c.lat, lon: c.lon });
+    } else {
+      await s.put(cle, c);
+      nouvelles++;
+    }
+  }
+  await s.put('prospection:derniere', { date: maintenant, trouvees: cibles.length, nouvelles });
+  const total = (await s.list({ prefix: 'cible:' })).size;
+  return { nouvelles, total };
+}
+
+export async function listerCibles(s: StockageListable): Promise<{ cibles: Cible[]; derniere?: { date: number; trouvees: number; nouvelles: number } }> {
+  const cibles = [...(await s.list<Cible>({ prefix: 'cible:' })).values()];
+  // À contacter d'abord, celles avec un numéro en tête, puis par nom.
+  const ordre: Record<StatutCible, number> = { a_repondu: 0, a_contacter: 1, contacte: 2, client: 3, pas_interesse: 4 };
+  cibles.sort((a, b) => ordre[a.statut] - ordre[b.statut] || Number(!a.telephone) - Number(!b.telephone) || a.nom.localeCompare(b.nom, 'fr'));
+  const derniere = await s.get<{ date: number; trouvees: number; nouvelles: number }>('prospection:derniere');
+  return derniere ? { cibles, derniere } : { cibles };
+}
+
+export async function modifierCible(
+  s: StockageListable,
+  id: string,
+  changement: { statut?: StatutCible; note?: string },
+  maintenant = Date.now(),
+): Promise<Cible | undefined> {
+  const c = await s.get<Cible>(`cible:${id}`);
+  if (!c) return undefined;
+  const nouvelle: Cible = { ...c, ...changement, majLe: maintenant };
+  await s.put(`cible:${id}`, nouvelle);
+  return nouvelle;
+}
+
+export async function lireCible(s: StockageListable, id: string): Promise<Cible | undefined> {
+  return s.get<Cible>(`cible:${id}`);
 }
