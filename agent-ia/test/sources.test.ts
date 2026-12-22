@@ -126,3 +126,32 @@ describe('feu vert (tournée de prospection)', () => {
     assert.match(await pageTournee([], 'Isidore').text(), /Aucune cible à contacter/);
   });
 });
+
+describe('vérification des numéros WhatsApp', () => {
+  it('distingue les lignes fixes des mobiles', async () => {
+    const { typeLigne, whatsappPossible } = await import('../src/prospection.ts');
+    assert.equal(typeLigne('2290121308440'), 'fixe');
+    assert.equal(typeLigne('2290197978771'), 'mobile');
+    assert.equal(typeLigne('2290161201852'), 'mobile');
+    assert.equal(typeLigne(''), '');
+    assert.equal(whatsappPossible({ telephone: '2290197978771' }), true);
+    assert.equal(whatsappPossible({ telephone: '2290121308440' }), false);
+    assert.equal(whatsappPossible({ telephone: '2290197978771', whatsapp: false }), false);
+    assert.equal(whatsappPossible({ telephone: '' }), false);
+  });
+
+  it('le Feu vert écarte les fixes et les numéros sans WhatsApp, la liste propose d’appeler', async () => {
+    const { pageTournee, pageProspection } = await import('../src/boite.ts');
+    const [mobile, fixe, sansWa] = lireImport('Mobile ; 97 00 00 01\nFixe ; 21 30 84 40\nSans WA ; 96 00 00 03', T);
+    sansWa!.whatsapp = false;
+    const tournee = await pageTournee([mobile!, fixe!, sansWa!], 'Isidore').text();
+    assert.match(tournee, /2290197000001/);
+    assert.doesNotMatch(tournee, /2290121308440/);
+    assert.doesNotMatch(tournee, /2290196000003/);
+    assert.match(tournee, /Pas de WhatsApp/);
+    const liste = await pageProspection([mobile!, fixe!, sansWa!], T, 'Isidore').text();
+    assert.match(liste, /Ligne fixe : appeler/);
+    assert.match(liste, /<span class="pas-wa">Pas de WhatsApp<\/span>/);
+    assert.equal((liste.match(/\/ecrire"/g) ?? []).length, 1, 'un seul bouton Écrire, pour le mobile');
+  });
+});
