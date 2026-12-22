@@ -20,9 +20,13 @@ import {
   pageConnexion,
   pageConversation,
   pageAjoutCible,
+  filtrerCibles,
+  lireFiltres,
   pageListe,
   pageOffres,
   pageTournee,
+  type FiltresProspection,
+  type PageCibles,
   pageProspection,
   redirection,
 } from './boite.ts';
@@ -37,6 +41,7 @@ import {
   SECTEURS,
   STATUTS,
   telephoneBenin,
+  whatsappPossible,
   type Cible,
   type Secteur,
   type StatutCible,
@@ -167,6 +172,16 @@ export class Registre extends DurableObject<Env> {
   }
   async ecrireCatalogue(c: Catalogue) {
     await ecrireCatalogue(this.ctx.storage, c);
+  }
+  /** Seulement la page affichée : envoyer toutes les cibles au Worker coûterait trop de calcul. */
+  async pageCibles(f: FiltresProspection) {
+    const { cibles, derniere } = await listerCibles(this.ctx.storage);
+    return { ...filtrerCibles(cibles, f), ...(derniere ? { derniere } : {}) };
+  }
+  /** Seulement ce qu'il faut au Feu vert : les cibles à contacter avec WhatsApp possible. */
+  async ciblesTournee(max: number) {
+    const { cibles } = await listerCibles(this.ctx.storage);
+    return cibles.filter((c) => c.statut === 'a_contacter' && whatsappPossible(c)).slice(0, max);
   }
   async ciblePourTelephone(telephone: string) {
     return ciblePourTelephone(this.ctx.storage, telephone);
@@ -460,14 +475,15 @@ async function prospection(req: Request, url: URL, env: Env): Promise<Response> 
   const reg = registre(env);
   const nom = reglages(env).nomResponsable;
   if (url.pathname === '/boite/prospection' && req.method === 'GET') {
-    const { cibles, derniere } = await reg.listerCibles();
-    return pageProspection(cibles, Date.now(), nom, derniere, url.searchParams.get('m') ?? '');
+    const filtres = lireFiltres(url);
+    const p = (await reg.pageCibles(filtres)) as PageCibles & { derniere?: { date: number; trouvees: number; nouvelles: number } };
+    return pageProspection(p, Date.now(), nom, p.derniere, url.searchParams.get('m') ?? '', filtres);
   }
   if (url.pathname === '/boite/prospection/chercher' && req.method === 'POST') {
     return redirection(`/boite/prospection?m=${encodeURIComponent(await chercherProspects(env))}`);
   }
   if (url.pathname === '/boite/prospection/ajouter' && req.method === 'GET') return pageAjoutCible();
-  if (url.pathname === '/boite/prospection/tournee' && req.method === 'GET') return pageTournee((await reg.listerCibles()).cibles, nom);
+  if (url.pathname === '/boite/prospection/tournee' && req.method === 'GET') return pageTournee((await reg.ciblesTournee(150)) as Cible[], nom);
   if (url.pathname === '/boite/prospection/ajouter' && req.method === 'POST') {
     const f = await req.formData();
     const champ = (k: string) => String(f.get(k) ?? '');
@@ -494,7 +510,7 @@ async function prospection(req: Request, url: URL, env: Env): Promise<Response> 
   if (!c) return new Response('Cible introuvable', { status: 404 });
   if (action === 'ecrire' && req.method === 'GET' && c.telephone) {
     if (c.statut === 'a_contacter') await reg.modifierCible(id, { statut: 'contacte' });
-    return redirection(lienWhatsApp(c.telephone, messageApproche(c, nom, (await reg.listerCibles()).cibles)));
+    return redirection(lienWhatsApp(c.telephone, messageApproche(c, nom)));
   }
   if (action === 'whatsapp' && req.method === 'POST') {
     // « Pas de WhatsApp » (non) ou annulation (oui) ; une cible sans WhatsApp redevient « à contacter » par téléphone.

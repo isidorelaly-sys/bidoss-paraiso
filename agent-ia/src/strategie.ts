@@ -251,6 +251,8 @@ export interface InfosClient {
   lon?: number;
   /** Note et nombre d'avis Google, quand la cible vient de Google Maps. */
   avis?: { note: number; nombre: number };
+  /** Concurrents proches déjà calculés (au moment de la recherche), pour ne pas tout recompter. */
+  concurrents?: number;
 }
 
 export interface StrategieClient extends Strategie {
@@ -299,7 +301,7 @@ export function strategieClient(c: InfosClient, toutes: InfosClient[] = []): Str
   const objectif = OBJECTIFS[base.profil] ?? OBJECTIFS.autre!;
   const [pluriel, genre] = PLURIELS[base.profil] ?? PLURIELS.autre!;
   const presentes = genre === 'f' ? 'présentées' : 'présentés';
-  const concurrents = concurrentsProches(c, toutes);
+  const concurrents = c.concurrents ?? concurrentsProches(c, toutes);
   const q = quartier(c.lieu);
   const ici = q ? `à ${q}` : 'dans votre quartier';
 
@@ -329,4 +331,38 @@ export function strategieClient(c: InfosClient, toutes: InfosClient[] = []): Str
   }
 
   return { ...base, objectif, pointFort, manque, argumentCle, concurrents };
+}
+
+/**
+ * Concurrents proches pour toute une liste, en une passe : les entreprises sont rangées
+ * par métier et par case d'environ 1 km, et on ne compare que les cases voisines.
+ * (Comparer chaque fiche à toutes les autres coûterait des secondes de calcul.)
+ */
+export function calculerConcurrents(liste: InfosClient[], rayon = 1000): number[] {
+  const pas = 0.01; // ~1,1 km
+  const profils = liste.map((c) => strategiePour(c).profil);
+  const cases = new Map<string, number[]>();
+  const cle = (p: string, i: number, j: number) => `${p}|${i}|${j}`;
+  liste.forEach((c, k) => {
+    if (!c.lat || !c.lon) return;
+    const k2 = cle(profils[k]!, Math.floor(c.lat / pas), Math.floor(c.lon / pas));
+    const l = cases.get(k2);
+    if (l) l.push(k);
+    else cases.set(k2, [k]);
+  });
+  return liste.map((c, k) => {
+    if (!c.lat || !c.lon) return 0;
+    const i = Math.floor(c.lat / pas);
+    const j = Math.floor(c.lon / pas);
+    let n = 0;
+    for (let di = -1; di <= 1; di++)
+      for (let dj = -1; dj <= 1; dj++)
+        for (const x of cases.get(cle(profils[k]!, i + di, j + dj)) ?? []) {
+          if (x === k) continue;
+          const autre = liste[x]!;
+          if (autre.nom === c.nom && autre.lat === c.lat) continue;
+          if (distance(c as { lat: number; lon: number }, autre as { lat: number; lon: number }) <= rayon) n++;
+        }
+    return n;
+  });
 }
