@@ -107,3 +107,22 @@ describe('sources de prospects', () => {
     assert.equal((await listerCibles(s)).cibles[0]!.nom, 'Maquis Rose');
   });
 });
+
+describe('feu vert (tournée de prospection)', () => {
+  it('ne propose que les cibles à contacter qui ont un numéro, sans pouvoir casser la page', async () => {
+    const { pageTournee } = await import('../src/boite.ts');
+    const [a, b, c] = lireImport('</script><b>Piège ; 97 00 00 01\nSans numéro\nDéjà fait ; 97 00 00 02', T);
+    c!.statut = 'contacte';
+    const html = await pageTournee([a!, b!, c!], 'Isidore').text();
+    assert.doesNotMatch(html, /<\/script><b>/);
+    assert.match(html, /\\u003c\/script>\\u003cb>Piège/);
+    assert.match(html, /"tel":"2290197000001"/);
+    assert.doesNotMatch(html, /2290197000002/);
+    assert.match(html, /Ouvrir dans WhatsApp Business/);
+  });
+
+  it('indique quand il n’y a plus personne à contacter', async () => {
+    const { pageTournee } = await import('../src/boite.ts');
+    assert.match(await pageTournee([], 'Isidore').text(), /Aucune cible à contacter/);
+  });
+});

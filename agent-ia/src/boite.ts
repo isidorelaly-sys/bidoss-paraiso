@@ -495,6 +495,8 @@ details pre{white-space:pre-wrap;font:13px/1.45 Inter,system-ui,sans-serif;backg
 .source.s-partage,.source.s-manuel{background:#F7EBC6;color:#8A6500}
 .maps{color:var(--petrole)}
 .cible .note{font-size:12.5px;color:var(--texte);background:#F6F4EE;border-radius:8px;padding:6px 9px;margin-top:6px}
+.feu-vert{border-radius:20px;background:#1FA855;color:#fff;font:600 13.5px Inter,system-ui,sans-serif;padding:9px 16px}
+.feu-vert::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:#fff;margin-right:7px;vertical-align:1px}
 .ajouter{border:1px solid var(--petrole);border-radius:20px;background:#fff;color:var(--petrole);font:600 13.5px Inter,system-ui,sans-serif;padding:8px 14px}
 `;
 
@@ -549,6 +551,7 @@ export function pageProspection(
   <p>Entreprises sans site web (carte, Google Maps, ajouts) et contacts à relancer. ${infos}</p>
   <form method="post" action="/boite/prospection/chercher" style="margin:0" onsubmit="this.querySelector('button').disabled=true;this.querySelector('button').textContent='Recherche…'"><button class="chercher" type="submit">Chercher de nouvelles cibles</button></form>
   <a class="ajouter" href="/boite/prospection/ajouter">+ Ajouter</a>
+  <a class="feu-vert" href="/boite/prospection/tournee">Feu vert</a>
 </div>
 ${
   cibles.length
@@ -636,6 +639,97 @@ export function pageAjoutCible(
 </div>
 ${navigation('prospection')}`;
   return page('Ajouter une cible · BIDOSS Boîte', STYLE_LISTE + STYLE_AJOUT, corps);
+}
+
+// ---------------------------------------------------------------------------
+// Feu vert : la tournée de prospection
+// L'agent ouvre chaque conversation dans WhatsApp Business avec le message prêt ;
+// le responsable appuie sur Envoyer ; au retour dans la boîte, la cible passe en
+// « Contacté » et la suivante s'affiche toute seule.
+// ---------------------------------------------------------------------------
+
+const STYLE_TOURNEE = `
+body{background:#F6F4EE;min-height:100%}
+.tournee{max-width:560px;margin:0 auto;padding:12px 16px 24px}
+.progression{height:6px;border-radius:3px;background:#E3E6E6;overflow:hidden;margin:6px 0 4px}
+.progression i{display:block;height:100%;background:#1FA855;width:0;transition:width .3s}
+.compte{font-size:13px;color:var(--gris);margin-bottom:14px}
+.carte-cible{background:#fff;border-radius:16px;padding:18px;box-shadow:0 1px 2px rgba(29,35,38,.06)}
+.carte-cible .tete{display:flex;gap:12px;align-items:center}
+.carte-cible h2{font:600 18px Inter,system-ui,sans-serif;margin:0}
+.carte-cible .det{font-size:13.5px;color:var(--gris);margin-top:2px}
+.carte-cible .num{font-size:14px;color:var(--texte);margin-top:12px}
+.carte-cible pre{white-space:pre-wrap;font:14px/1.5 Inter,system-ui,sans-serif;background:#F6F4EE;border-radius:10px;padding:12px;margin:14px 0 0;color:var(--texte);max-height:38vh;overflow:auto}
+.envoyer-wa{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;margin-top:16px;padding:15px;border:0;border-radius:26px;background:#1FA855;color:#fff;font:600 16px Inter,system-ui,sans-serif;cursor:pointer;text-decoration:none}
+.envoyer-wa svg{width:20px;height:20px}
+.ligne-boutons{display:flex;gap:10px;margin-top:10px}
+.ligne-boutons button{flex:1;padding:11px;border-radius:22px;border:1px solid #DADDDF;background:#fff;color:var(--texte);font:600 14px Inter,system-ui,sans-serif;cursor:pointer}
+.choix-app{display:flex;gap:8px;align-items:center;justify-content:center;margin-top:16px;font-size:12.5px;color:var(--gris)}
+.choix-app select{border:1px solid #DADDDF;border-radius:14px;padding:4px 8px;font:500 12.5px Inter,system-ui,sans-serif;background:#fff}
+.annuler{display:none;margin:12px auto 0;background:none;border:0;color:var(--petrole);font:600 13px Inter,system-ui,sans-serif;cursor:pointer}
+.fini{text-align:center;padding:40px 10px}
+.fini strong{display:block;font:600 18px Inter,system-ui,sans-serif;margin-bottom:6px}
+.fini a{display:inline-block;margin-top:16px;color:var(--petrole);font-weight:600}
+.astuce{font-size:12.5px;color:var(--gris);text-align:center;margin-top:14px;line-height:1.5}
+`;
+
+export function pageTournee(cibles: Cible[], nomResponsable: string): Response {
+  const file = cibles
+    .filter((c) => c.statut === 'a_contacter' && c.telephone)
+    .map((c) => ({
+      id: c.id,
+      nom: c.nom,
+      detail: `${c.categorie || SECTEURS[c.secteur]} · ${c.lieu}`,
+      tel: c.telephone,
+      telLisible: telephoneLisible(c.telephone),
+      message: messageApproche(c, nomResponsable || 'Isidore'),
+    }));
+  // JSON dans une balise <script> : on neutralise « < » pour qu'aucun nom ne puisse fermer la balise.
+  const donnees = JSON.stringify(file).replace(/</g, '\\u003c');
+  const corps = `
+<header class="entete"><span class="logo">${LOGO_SVG}</span><h1>Feu vert</h1><p><a href="/boite/prospection">Quitter</a></p></header>
+<div class="tournee" id="tournee">
+  ${
+    file.length
+      ? `<div class="progression"><i id="barre"></i></div><div class="compte" id="compte"></div>
+  <div class="carte-cible">
+    <div class="tete"><span class="av" id="av" style="background:#075560"></span><div><h2 id="nom"></h2><div class="det" id="det"></div></div></div>
+    <div class="num" id="num"></div>
+    <pre id="message"></pre>
+    <a class="envoyer-wa" id="ouvrir" href="#">${ICONE_WA}Ouvrir dans WhatsApp Business</a>
+    <div class="ligne-boutons"><button type="button" id="passer">Passer</button><button type="button" id="refus">Pas intéressé</button></div>
+  </div>
+  <button class="annuler" id="annuler" type="button">↶ Le message précédent n’a pas été envoyé</button>
+  <div class="choix-app">Ouvrir avec <select id="app"><option value="w4b">WhatsApp Business</option><option value="wa">WhatsApp</option></select></div>
+  <p class="astuce">Dans WhatsApp, appuyez sur Envoyer puis revenez ici : la cible suivante s’affiche toute seule.</p>`
+      : '<div class="fini"><strong>Aucune cible à contacter</strong>Toutes les cibles avec un numéro ont été contactées, ou la liste est vide.<br><a href="/boite/prospection">Retour à la prospection</a></div>'
+  }
+</div>`;
+
+  const script = file.length
+    ? `
+var file=${donnees};var i=0;var precedente=null;var ouvert=false;var app=localStorage.getItem('tournee-app')||'w4b';
+var $=function(x){return document.getElementById(x)};$('app').value=app;
+$('app').addEventListener('change',function(){app=this.value;localStorage.setItem('tournee-app',app);afficher();});
+function lien(c){var t=encodeURIComponent(c.message);
+  if(/Android/i.test(navigator.userAgent)){return 'intent://send/?phone='+c.tel+'&text='+t+'#Intent;scheme=whatsapp;package='+(app==='w4b'?'com.whatsapp.w4b':'com.whatsapp')+';S.browser_fallback_url='+encodeURIComponent('https://wa.me/'+c.tel+'?text='+t)+';end';}
+  return 'https://wa.me/'+c.tel+'?text='+t;}
+function statut(id,s){return fetch('/boite/prospection/'+encodeURIComponent(id)+'/statut',{method:'POST',credentials:'same-origin',headers:{'content-type':'application/x-www-form-urlencoded'},body:'statut='+s});}
+function afficher(){
+  if(i>=file.length){$('tournee').innerHTML='<div class="fini"><strong>Tournée terminée</strong>'+file.length+' prospect(s) traité(s). Les réponses arrivent dans votre WhatsApp Business.<br><a href="/boite/prospection">Retour à la prospection</a></div>';return;}
+  var c=file[i];$('nom').textContent=c.nom;$('det').textContent=c.detail;$('num').textContent=c.telLisible;$('message').textContent=c.message;
+  $('av').textContent=c.nom.split(/\\s+/).slice(0,2).map(function(m){return m.charAt(0).toUpperCase()}).join('');
+  $('ouvrir').href=lien(c);$('compte').textContent='Prospect '+(i+1)+' sur '+file.length;$('barre').style.width=(i/file.length*100)+'%';
+  $('annuler').style.display=precedente?'block':'none';}
+function suivant(){i++;afficher();}
+$('ouvrir').addEventListener('click',function(){ouvert=true;precedente=file[i].id;statut(file[i].id,'contacte');});
+document.addEventListener('visibilitychange',function(){if(document.visibilityState==='visible'&&ouvert){ouvert=false;suivant();}});
+$('passer').addEventListener('click',function(){precedente=null;suivant();});
+$('refus').addEventListener('click',function(){statut(file[i].id,'pas_interesse');precedente=null;suivant();});
+$('annuler').addEventListener('click',function(){if(!precedente)return;statut(precedente,'a_contacter');precedente=null;i=Math.max(0,i-1);afficher();});
+afficher();`
+    : '';
+  return page('Feu vert · BIDOSS Boîte', STYLE_LISTE + STYLE_TOURNEE, corps, script);
 }
 
 export { lienWhatsApp };
