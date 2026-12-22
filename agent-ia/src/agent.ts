@@ -261,7 +261,7 @@ function decrireProspection(p: InfosProspection, nomResponsable: string): string
   }
   return [
     `- Prospection : BIDOSS PARAISO a écrit à « ${p.entreprise} » (${p.metier}) pour lui proposer ${p.offre}, avec pour objectif ${p.objectif}. Argument utilisé : « ${p.argumentCle} »`,
-    '- Cette personne répond à ce message de prospection : remercie-la, rebondis sur cette proposition (elle sait déjà qui nous sommes) en donnant tout de suite les prix du catalogue pour ces services, propose de lui montrer des exemples de réalisations, puis pose une question à la fois pour comprendre son activité et son besoin. Si elle dit « oui » sans plus, demande-lui ce qui l’intéresse le plus dans la proposition. Si elle n’est pas intéressée, remercie poliment et n’insiste pas.',
+    '- Cette personne répond à ce message de prospection : remercie-la, rebondis sur cette proposition (elle sait déjà qui nous sommes) en donnant tout de suite les prix du catalogue pour ces services, envoie-lui le lien des réalisations du site, puis pose une question à la fois pour comprendre son activité et son besoin. Si elle dit « oui » sans plus, demande-lui ce qui l’intéresse le plus dans la proposition. Si elle n’est pas intéressée, remercie poliment et n’insiste pas.',
   ];
 }
 

@@ -162,6 +162,7 @@ describe('consignes', () => {
     // Le prénom du responsable n'apparaît qu'une fois, dans la note qui interdit de le dire.
     assert.equal(c.split('Isidore').length - 1, 1);
     assert.match(c, /Dixtri Textile/);
+    assert.match(c, /https:\/\/bidoss-paraiso\.pages\.dev\/#realisations/);
   });
   it('sont identiques à chaque appel (condition du cache)', () => {
     assert.equal(construireConsignes('Isidore'), c);
