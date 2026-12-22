@@ -114,3 +114,19 @@ describe('boîte de réception', () => {
     assert.equal(s.donnees.size, 0);
   });
 });
+
+describe('connexion WhatsApp', () => {
+  it('dit si le 54 est débranché et propose le rebranchement', async () => {
+    const { pageConnexionWhatsApp } = await import('../src/boite.ts');
+    const off = await pageConnexionWhatsApp({ ok: false, numero: '+229 54 88 88 81', statut: 'CONNECTED', plateforme: 'NOT_APPLICABLE', abonne: true }).text();
+    assert.match(off, /Débranché\./);
+    assert.match(off, /name="pin"/);
+    const on = await pageConnexionWhatsApp({ ok: true, numero: '+229 54 88 88 81', statut: 'CONNECTED', plateforme: 'CLOUD_API', abonne: true }).text();
+    assert.match(on, /Branché\./);
+  });
+  it('refuse un code PIN mal formé sans appeler Meta', async () => {
+    const { rebrancher } = await import('../src/connexion.ts');
+    const r = await rebrancher({ graph: 'https://graph.facebook.com/v24.0', whatsappToken: 'x', whatsappNumeroId: '1' }, '2', '12ab');
+    assert.equal(r.ok, false);
+  });
+});
