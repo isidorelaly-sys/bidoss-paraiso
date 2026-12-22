@@ -71,6 +71,13 @@ function lireWhatsApp(corps: Json, r: Evenements): void {
       }
       if (changement.field !== 'messages') continue;
 
+      // Messages de l'agent que WhatsApp n'a pas pu livrer : on note la raison dans les journaux.
+      for (const st of v.statuses ?? []) {
+        if (st?.status !== 'failed') continue;
+        const err = (st.errors ?? [])[0] ?? {};
+        console.error(`Message non livré au client (${err.code ?? '?'}) : ${err.title ?? ''} ${err.error_data?.details ?? err.message ?? ''}`.trim());
+      }
+
       const noms = new Map<string, string>();
       for (const c of v.contacts ?? []) if (c?.wa_id) noms.set(String(c.wa_id), c.profile?.name);
 
