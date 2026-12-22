@@ -47,10 +47,57 @@ export function catalogueVide(): Catalogue {
   };
 }
 
+/**
+ * Grille de départ, fixée avec le responsable (décembre 2026, période des fêtes) :
+ * prix d'appel bas pour trouver des clients. Utilisée tant qu'aucun tarif n'a été enregistré
+ * dans l'onglet Offres ; ensuite, c'est la grille enregistrée qui compte.
+ */
+const DEPART: Record<Service, Pick<Offre, 'prix' | 'delai' | 'inclus'>> = {
+  logo: {
+    prix: 'logo à partir de 5 000 F ; identité visuelle complète (logo, charte graphique, déclinaisons) à partir de 20 000 F',
+    delai: '2 à 3 jours pour un logo, 5 à 7 jours pour une identité complète',
+    inclus: 'plusieurs propositions, retouches, fichiers pour l’impression et les réseaux ; l’identité complète ajoute la charte graphique (couleurs, polices) et les déclinaisons (carte de visite, en-tête, profil réseaux)',
+  },
+  site_web: {
+    prix: 'page web simple à partir de 50 000 F ; site vitrine complet à partir de 115 000 F',
+    delai: '1 à 2 semaines',
+    inclus: 'site adapté aux téléphones, bouton WhatsApp, formulaire de contact, mise en ligne ; nom de domaine en option',
+  },
+  fiche_google: {
+    prix: 'à partir de 10 000 F',
+    delai: '2 à 3 jours',
+    inclus: 'création ou reprise de la fiche, catégories, horaires, photos, lien WhatsApp',
+  },
+  reseaux_sociaux: {
+    prix: 'à partir de 25 000 F par mois',
+    delai: 'démarrage sous 3 jours',
+    inclus: 'création ou remise à neuf de la page Facebook et Instagram, 8 publications par mois avec visuels',
+  },
+  video_motion_design: {
+    prix: 'à partir de 15 000 F',
+    delai: '3 à 5 jours',
+    inclus: 'vidéo animée d’environ 30 secondes, musique, adaptée aux réseaux sociaux',
+  },
+  agent_ia: {
+    prix: 'à partir de 50 000 F à l’installation, puis 10 000 F par mois',
+    delai: 'environ 1 semaine',
+    inclus: 'assistant qui répond aux messages WhatsApp jour et nuit, boîte de réception, alertes au responsable',
+  },
+};
+
+export function catalogueDeDepart(): Catalogue {
+  return {
+    offres: SERVICES_CATALOGUE.map((service) => ({ service, nom: NOMS[service], ...DEPART[service], actif: true })),
+    paiement: '50 % à la commande, le solde à la livraison, par Mobile Money ou virement',
+    conditions: 'Tarifs spéciaux de la période des fêtes. Devis gratuit. Le prix exact dépend du projet.',
+    majLe: 0,
+  };
+}
+
 /** Complète un catalogue enregistré avec les services ajoutés depuis (ex. l'agent IA). */
 export function completer(c: Catalogue | null | undefined): Catalogue {
   const base = catalogueVide();
-  if (!c) return base;
+  if (!c) return catalogueDeDepart();
   const parService = new Map(c.offres.map((o) => [o.service, o]));
   return { ...c, offres: base.offres.map((o) => ({ ...o, ...(parService.get(o.service) ?? {}), nom: NOMS[o.service] })) };
 }

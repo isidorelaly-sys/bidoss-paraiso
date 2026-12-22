@@ -50,6 +50,15 @@ describe('offres et tarifs', () => {
     assert.equal(completer(null).offres.length, 6);
   });
 
+  it('démarre avec la grille de la période des fêtes tant que rien n’est enregistré', async () => {
+    const s = new StockageMemoire();
+    const c = await lireCatalogue(s);
+    assert.equal(aDesTarifs(c), true);
+    assert.match(c.offres.find((o) => o.service === 'site_web')!.prix, /site vitrine complet à partir de 115 000 F/);
+    assert.match(c.offres.find((o) => o.service === 'logo')!.prix, /logo à partir de 5 000 F ; identité visuelle complète .* à partir de 20 000 F/);
+    assert.match(decrireCatalogue(c), /Tarifs spéciaux de la période des fêtes/);
+  });
+
   it('Claude reçoit le catalogue, le secours gratuit jamais', () => {
     const catalogue = decrireCatalogue(lireFormulaire(formulaire({ 'logo:prix': '50 000 F', 'logo:actif': 'oui' }), T));
     const contexte = { canal: 'whatsapp' as const, maintenant: new Date(T), premierMessage: true, catalogue };
