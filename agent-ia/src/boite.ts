@@ -9,7 +9,7 @@
  * Accès : le mot de passe ADMIN_TOKEN, saisi une fois ; le navigateur garde
  * ensuite un cookie (HttpOnly, Secure, SameSite=Strict) valable 30 jours.
  */
-import { lienWhatsApp, messageApproche, SECTEURS, SOURCES, STATUTS, telephoneLisible, type Cible, type Secteur } from './prospection.ts';
+import { lienWhatsApp, messageApproche, SECTEURS, SOURCES, STATUTS, telephoneLisible, typeLigne, whatsappPossible, type Cible, type Secteur } from './prospection.ts';
 import type { Canal, EtatConversation, ResumeConversation, Tour } from './types.ts';
 
 export const FENETRE_MS = 24 * 3600_000;
@@ -489,6 +489,7 @@ details{margin-top:8px}
 details summary{font-size:12.5px;color:var(--petrole);cursor:pointer}
 details pre{white-space:pre-wrap;font:13px/1.45 Inter,system-ui,sans-serif;background:#F6F4EE;border-radius:10px;padding:10px 12px;margin:6px 0 0;color:var(--texte)}
 .sans-tel{font-size:12px;color:var(--gris-clair)}
+.pas-wa{display:inline-block;font:600 10.5px Inter,system-ui,sans-serif;border-radius:4px;padding:1px 6px;margin-left:6px;background:#EEF1F1;color:#54656F;vertical-align:1px}
 .source{display:inline-block;font:600 10.5px Inter,system-ui,sans-serif;letter-spacing:.2px;border-radius:4px;padding:1px 6px;margin-right:6px;vertical-align:1px;background:#EEF1F1;color:#54656F}
 .source.s-google{background:#E8F0FE;color:#1A56C4}
 .source.s-relance{background:#FDE3DD;color:#A3301E}
@@ -516,20 +517,26 @@ export function pageProspection(
   const lignes = cibles
     .map((c) => {
       const texte = messageApproche(c, nomResponsable || 'Isidore');
-      const ecrire = c.telephone
-        ? `<a class="btn wa" href="/boite/prospection/${encodeURIComponent(c.id)}/ecrire" target="_blank" rel="noopener">${ICONE_WA}Écrire</a><a class="btn" href="tel:+${c.telephone}">${ICONE_TEL}Appeler</a>`
-        : '<span class="sans-tel">Pas de numéro sur la carte</span>';
+      const fixe = typeLigne(c.telephone) === 'fixe';
+      const ecrire = !c.telephone
+        ? '<span class="sans-tel">Pas de numéro sur la carte</span>'
+        : `${whatsappPossible(c) ? `<a class="btn wa" href="/boite/prospection/${encodeURIComponent(c.id)}/ecrire" target="_blank" rel="noopener">${ICONE_WA}Écrire</a>` : ''}<a class="btn" href="tel:+${c.telephone}">${ICONE_TEL}Appeler</a>`;
+      const etiquetteWa = fixe
+        ? '<span class="pas-wa">Ligne fixe : appeler</span>'
+        : c.whatsapp === false
+          ? '<span class="pas-wa">Pas de WhatsApp</span>'
+          : '';
       const options = (Object.keys(STATUTS) as Array<keyof typeof STATUTS>)
         .map((st) => `<option value="${st}"${st === c.statut ? ' selected' : ''}>${STATUTS[st]}</option>`)
         .join('');
       const recherche = `${c.nom} ${c.categorie} ${c.lieu}`.toLowerCase();
-      return `<div class="cible" data-statut="${c.statut}" data-secteur="${c.secteur}" data-source="${c.source ?? 'carte'}" data-tel="${c.telephone ? 'oui' : 'non'}" data-recherche="${echapper(recherche)}">
+      return `<div class="cible" data-statut="${c.statut}" data-secteur="${c.secteur}" data-source="${c.source ?? 'carte'}" data-tel="${whatsappPossible(c) ? 'wa' : c.telephone ? 'oui' : 'non'}" data-recherche="${echapper(recherche)}">
   ${avatarCouleur({ nomProfil: c.nom, idClient: c.id }, 44)}
   <div class="milieu">
     <div class="nom">${echapper(c.nom)}</div>
     <div class="detail"><span class="source s-${c.source ?? 'carte'}">${SOURCES[c.source ?? 'carte']}</span>${echapper(c.categorie || SECTEURS[c.secteur])} · ${echapper(c.lieu)}${c.lien ? ` · <a class="maps" href="${echapper(c.lien)}" target="_blank" rel="noopener">Voir sur la carte</a>` : ''}</div>
     ${c.note ? `<div class="note">${echapper(c.note)}</div>` : ''}
-    ${c.telephone ? `<div class="tel">${echapper(telephoneLisible(c.telephone))}</div>` : ''}
+    ${c.telephone ? `<div class="tel">${echapper(telephoneLisible(c.telephone))} ${etiquetteWa}</div>` : ''}
     <div class="boutons">
       ${ecrire}
       <form method="post" action="/boite/prospection/${encodeURIComponent(c.id)}/statut" style="margin:0"><select class="statut s-${c.statut}" name="statut" onchange="this.form.submit()" aria-label="Statut">${options}</select></form>
@@ -565,7 +572,7 @@ ${
     <button data-filtre="client">Clients${compte('client') ? `<b>${compte('client')}</b>` : ''}</button>
     <select class="selecteur" id="secteur" aria-label="Secteur"><option value="">Tous les secteurs</option>${secteurs}</select>
     <select class="selecteur" id="source" aria-label="Source"><option value="">Toutes les sources</option>${(Object.keys(SOURCES) as Array<keyof typeof SOURCES>).map((k) => `<option value="${k}">${SOURCES[k]}</option>`).join('')}</select>
-    <select class="selecteur" id="tel" aria-label="Numéro"><option value="oui">Avec numéro</option><option value="">Tous</option></select>
+    <select class="selecteur" id="tel" aria-label="Numéro"><option value="wa">WhatsApp possible</option><option value="oui">Fixe ou sans WhatsApp</option><option value="non">Sans numéro</option><option value="">Tous</option></select>
   </div>
 </div>
 <main>${lignes}</main>`
@@ -663,7 +670,7 @@ body{background:#F6F4EE;min-height:100%}
 .envoyer-wa{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;margin-top:16px;padding:15px;border:0;border-radius:26px;background:#1FA855;color:#fff;font:600 16px Inter,system-ui,sans-serif;cursor:pointer;text-decoration:none}
 .envoyer-wa svg{width:20px;height:20px}
 .ligne-boutons{display:flex;gap:10px;margin-top:10px}
-.ligne-boutons button{flex:1;padding:11px;border-radius:22px;border:1px solid #DADDDF;background:#fff;color:var(--texte);font:600 14px Inter,system-ui,sans-serif;cursor:pointer}
+.ligne-boutons button{flex:1;padding:11px 6px;border-radius:22px;border:1px solid #DADDDF;background:#fff;color:var(--texte);font:600 13px Inter,system-ui,sans-serif;cursor:pointer}
 .choix-app{display:flex;gap:8px;align-items:center;justify-content:center;margin-top:16px;font-size:12.5px;color:var(--gris)}
 .choix-app select{border:1px solid #DADDDF;border-radius:14px;padding:4px 8px;font:500 12.5px Inter,system-ui,sans-serif;background:#fff}
 .annuler{display:none;margin:12px auto 0;background:none;border:0;color:var(--petrole);font:600 13px Inter,system-ui,sans-serif;cursor:pointer}
@@ -675,7 +682,7 @@ body{background:#F6F4EE;min-height:100%}
 
 export function pageTournee(cibles: Cible[], nomResponsable: string): Response {
   const file = cibles
-    .filter((c) => c.statut === 'a_contacter' && c.telephone)
+    .filter((c) => c.statut === 'a_contacter' && whatsappPossible(c))
     .map((c) => ({
       id: c.id,
       nom: c.nom,
@@ -697,11 +704,11 @@ export function pageTournee(cibles: Cible[], nomResponsable: string): Response {
     <div class="num" id="num"></div>
     <pre id="message"></pre>
     <a class="envoyer-wa" id="ouvrir" href="#">${ICONE_WA}Ouvrir dans WhatsApp Business</a>
-    <div class="ligne-boutons"><button type="button" id="passer">Passer</button><button type="button" id="refus">Pas intéressé</button></div>
+    <div class="ligne-boutons"><button type="button" id="passer">Passer</button><button type="button" id="sanswa">Pas de WhatsApp</button><button type="button" id="refus">Pas intéressé</button></div>
   </div>
   <button class="annuler" id="annuler" type="button">↶ Le message précédent n’a pas été envoyé</button>
   <div class="choix-app">Ouvrir avec <select id="app"><option value="w4b">WhatsApp Business</option><option value="wa">WhatsApp</option></select></div>
-  <p class="astuce">Dans WhatsApp, appuyez sur Envoyer puis revenez ici : la cible suivante s’affiche toute seule.</p>`
+  <p class="astuce">Dans WhatsApp, appuyez sur Envoyer puis revenez ici : la cible suivante s’affiche toute seule. Si WhatsApp indique que le numéro n’a pas de compte, revenez et touchez « Pas de WhatsApp ».</p>`
       : '<div class="fini"><strong>Aucune cible à contacter</strong>Toutes les cibles avec un numéro ont été contactées, ou la liste est vide.<br><a href="/boite/prospection">Retour à la prospection</a></div>'
   }
 </div>`;
@@ -726,6 +733,12 @@ $('ouvrir').addEventListener('click',function(){ouvert=true;precedente=file[i].i
 document.addEventListener('visibilitychange',function(){if(document.visibilityState==='visible'&&ouvert){ouvert=false;suivant();}});
 $('passer').addEventListener('click',function(){precedente=null;suivant();});
 $('refus').addEventListener('click',function(){statut(file[i].id,'pas_interesse');precedente=null;suivant();});
+function sansWhatsapp(id){return fetch('/boite/prospection/'+encodeURIComponent(id)+'/whatsapp',{method:'POST',credentials:'same-origin',headers:{'content-type':'application/x-www-form-urlencoded'},body:'compte=non'});}
+$('sanswa').addEventListener('click',function(){
+  // Revenu de WhatsApp sur « pas de compte » : la cible affichée est déjà la suivante, on marque la précédente.
+  var id=precedente||file[i].id;sansWhatsapp(id);
+  if(precedente){precedente=null;$('annuler').style.display='none';var t=document.createElement('p');t.className='astuce';t.textContent='Noté : ce numéro n’a pas WhatsApp.';$('tournee').appendChild(t);setTimeout(function(){t.remove()},2500);}
+  else{suivant();}});
 $('annuler').addEventListener('click',function(){if(!precedente)return;statut(precedente,'a_contacter');precedente=null;i=Math.max(0,i-1);afficher();});
 afficher();`
     : '';

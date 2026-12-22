@@ -34,6 +34,8 @@ export interface Cible {
   lien?: string;
   /** Message prérempli propre à cette cible (relances) ; sinon message d'approche du secteur. */
   message?: string;
+  /** false quand WhatsApp a indiqué que ce numéro n'a pas de compte. */
+  whatsapp?: boolean;
 }
 
 export const SOURCES: Record<Source, string> = {
@@ -116,6 +118,21 @@ export function telephoneBenin(brut: string | undefined): string {
   if (n.startsWith('229')) n = n.slice(3);
   if (/^\d{8}$/.test(n)) n = `01${n}`;
   return /^01\d{8}$/.test(n) ? `229${n}` : '';
+}
+
+/**
+ * Ligne fixe ou mobile. Au Bénin, les fixes commencent par 2 après le préfixe 01
+ * (01 21…, 01 22…) : ils n'ont presque jamais WhatsApp.
+ */
+export function typeLigne(telephone: string): 'fixe' | 'mobile' | '' {
+  const m = telephone.match(/^22901(\d)/);
+  if (!m) return '';
+  return m[1] === '2' ? 'fixe' : 'mobile';
+}
+
+/** Vrai si l'on peut tenter WhatsApp : numéro mobile, pas déjà signalé sans compte. */
+export function whatsappPossible(c: Pick<Cible, 'telephone' | 'whatsapp'>): boolean {
+  return !!c.telephone && typeLigne(c.telephone) === 'mobile' && c.whatsapp !== false;
 }
 
 /** Affichage : +229 01 97 97 87 71. */

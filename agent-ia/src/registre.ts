@@ -164,7 +164,7 @@ export async function listerCibles(s: StockageListable): Promise<{ cibles: Cible
 export async function modifierCible(
   s: StockageListable,
   id: string,
-  changement: { statut?: StatutCible; note?: string },
+  changement: { statut?: StatutCible; note?: string; whatsapp?: boolean },
   maintenant = Date.now(),
 ): Promise<Cible | undefined> {
   const c = await s.get<Cible>(`cible:${id}`);

@@ -149,7 +149,7 @@ export class Registre extends DurableObject<Env> {
   async listerCibles() {
     return listerCibles(this.ctx.storage);
   }
-  async modifierCible(id: string, changement: { statut?: StatutCible; note?: string }) {
+  async modifierCible(id: string, changement: { statut?: StatutCible; note?: string; whatsapp?: boolean }) {
     return modifierCible(this.ctx.storage, id, changement);
   }
   async lireCible(id: string) {
@@ -445,7 +445,7 @@ async function prospection(req: Request, url: URL, env: Env): Promise<Response> 
     const { nouvelles } = await reg.ajouterCibles(cibles);
     return redirection(`/boite/prospection?m=${encodeURIComponent(`${nouvelles} entreprise(s) importée(s) sur ${cibles.length}.`)}`);
   }
-  const m = url.pathname.match(/^\/boite\/prospection\/([a-z][\w-]{1,250})\/(ecrire|statut)$/);
+  const m = url.pathname.match(/^\/boite\/prospection\/([a-z][\w-]{1,250})\/(ecrire|statut|whatsapp)$/);
   if (!m) return new Response('Introuvable', { status: 404 });
   const [, id, action] = m as unknown as [string, string, string];
   const c = await reg.lireCible(id);
@@ -453,6 +453,12 @@ async function prospection(req: Request, url: URL, env: Env): Promise<Response> 
   if (action === 'ecrire' && req.method === 'GET' && c.telephone) {
     if (c.statut === 'a_contacter') await reg.modifierCible(id, { statut: 'contacte' });
     return redirection(lienWhatsApp(c.telephone, messageApproche(c, nom)));
+  }
+  if (action === 'whatsapp' && req.method === 'POST') {
+    // « Pas de WhatsApp » (non) ou annulation (oui) ; une cible sans WhatsApp redevient « à contacter » par téléphone.
+    const oui = String((await req.formData()).get('compte') ?? '') === 'oui';
+    await reg.modifierCible(id, oui ? { whatsapp: true } : { whatsapp: false, statut: 'a_contacter' });
+    return redirection('/boite/prospection');
   }
   if (action === 'statut' && req.method === 'POST') {
     const statut = String((await req.formData()).get('statut') ?? '');
