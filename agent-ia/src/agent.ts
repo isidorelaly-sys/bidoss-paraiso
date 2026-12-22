@@ -76,6 +76,18 @@ export interface ContexteTour {
   prospectLe?: number;
   responsablePrevenuLe?: number;
   premierMessage: boolean;
+  /** Cette personne a été contactée en prospection : ce qu'on lui a proposé. */
+  prospection?: InfosProspection;
+}
+
+/** Ce que l'agent doit savoir quand un prospect contacté répond. */
+export interface InfosProspection {
+  entreprise: string;
+  metier: string;
+  /** Offre proposée, ou « relance » pour un ancien contact relancé. */
+  offre: string;
+  objectif: string;
+  argumentCle: string;
 }
 
 export interface OptionsAgent {
@@ -234,7 +246,20 @@ export function decrireContexte(c: ContexteTour, nomResponsable: string): string
     `- ${c.premierMessage ? 'Premier message de cette personne.' : 'Conversation déjà commencée.'}`,
     `- Prospect déjà enregistré : ${depuis(c.prospectLe)}.`,
     `- ${nomResponsable} déjà prévenu : ${depuis(c.responsablePrevenuLe)}.`,
+    ...(c.prospection ? decrireProspection(c.prospection, nomResponsable) : []),
   ].join('\n');
+}
+
+function decrireProspection(p: InfosProspection, nomResponsable: string): string[] {
+  if (p.offre === 'relance') {
+    return [
+      `- Prospection : ${nomResponsable} a relancé cette personne (${p.entreprise}) qui nous avait déjà écrit. Elle répond à cette relance : reprends son projet là où il en était, sans redemander ce qu'elle a déjà dit.`,
+    ];
+  }
+  return [
+    `- Prospection : ${nomResponsable} a écrit à « ${p.entreprise} » (${p.metier}) pour lui proposer ${p.offre}, avec pour objectif ${p.objectif}. Argument utilisé : « ${p.argumentCle} »`,
+    '- Cette personne répond à ce message de prospection : remercie-la, rebondis sur cette proposition (elle sait déjà qui nous sommes), propose de lui montrer des exemples de réalisations, puis pose une question à la fois pour comprendre son activité et son besoin. Si elle dit « oui » sans plus, demande-lui ce qui l’intéresse le plus dans la proposition. Si elle n’est pas intéressée, remercie poliment et n’insiste pas.',
+  ];
 }
 
 function duree(ms: number): string {

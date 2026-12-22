@@ -361,3 +361,28 @@ describe('fichier des prospects', () => {
     assert.equal(liste[0]!.creeLe, 1);
   });
 });
+
+describe('quand un prospect contacté répond', () => {
+  it('l’agent reçoit le contexte de la prospection, et le responsable est prévenu une seule fois', async () => {
+    meta = fauxMeta();
+    const claude = fauxClaude([reponseClaude([{ type: 'text', text: 'Merci pour votre retour !' }]), reponseClaude([{ type: 'text', text: 'Très bien.' }])]);
+    let appels = 0;
+    const t = dependancesTest({
+      appelClaude: claude.appel,
+      reponseProspection: async () => ({
+        nouvelle: ++appels === 1,
+        infos: { entreprise: 'Hôtel du Lac', metier: 'Hôtel', offre: 'un site web et une fiche Google', objectif: 'plus de réservations directes', argumentCle: 'Il y a au moins 3 autres hôtels à Akpakpa.' },
+      }),
+    });
+    const tr = new Traitement(t.d);
+    await tr.recevoir(msg('w1', 'OUI'));
+    await tr.reveil();
+    const systeme = JSON.stringify(claude.requetes[0]!.messages);
+    assert.match(systeme, /Prospection : Isidore a écrit à « Hôtel du Lac »/);
+    assert.match(systeme, /un site web et une fiche Google/);
+    assert.equal(t.alertes.filter((a) => a.startsWith('Un prospect a répondu')).length, 1);
+    await tr.recevoir(msg('w2', 'Combien ça coûte ?'));
+    await tr.reveil();
+    assert.equal(t.alertes.filter((a) => a.startsWith('Un prospect a répondu')).length, 1, 'pas de deuxième alerte');
+  });
+});

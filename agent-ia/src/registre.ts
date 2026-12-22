@@ -202,3 +202,23 @@ export async function compterRequetesGoogle(s: StockageListable, n: number, main
   const cle = `google:${moisDe(maintenant)}`;
   await s.put(cle, ((await s.get<number>(cle)) ?? 0) + n);
 }
+
+/**
+ * La cible de prospection qui a ce numéro (format international, ex. 2290197978771), s'il y en a une.
+ * Elle passe en « A répondu » si elle était à contacter ou contactée.
+ */
+export async function ciblePourTelephone(
+  s: StockageListable,
+  telephone: string,
+  maintenant = Date.now(),
+): Promise<{ cible: Cible; nouvelle: boolean } | null> {
+  if (!telephone) return null;
+  for (const [cle, c] of await s.list<Cible>({ prefix: 'cible:' })) {
+    if (c.telephone !== telephone) continue;
+    const nouvelle = c.statut === 'a_contacter' || c.statut === 'contacte';
+    const cible: Cible = nouvelle ? { ...c, statut: 'a_repondu', majLe: maintenant } : c;
+    if (nouvelle) await s.put(cle, cible);
+    return { cible, nouvelle };
+  }
+  return null;
+}
