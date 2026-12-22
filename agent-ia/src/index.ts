@@ -23,6 +23,7 @@ import {
   filtrerCibles,
   lireFiltres,
   pageListe,
+  pageConnexionWhatsApp,
   pageOffres,
   pageRendezVous,
   pageTournee,
@@ -51,7 +52,8 @@ import { chercherGoogle, ciblesRelance, GOOGLE_REQUETES_PAR_MOIS } from './sourc
 import { listeOffre, strategieClient } from './strategie.ts';
 import { alerter } from './alertes.ts';
 import { executerCommande, type Pilotage } from './commandes.ts';
-import { ADRESSE_AGENT, reglages, type Env } from './config.ts';
+import { ADRESSE_AGENT, reglages, WABA_PAR_DEFAUT, type Env } from './config.ts';
+import { lireConnexion, rebrancher } from './connexion.ts';
 import { construireConsignes } from './consignes.ts';
 import { enBase64, lireWebhook, signalerLecture, signatureValide, type AccesMeta, type Fichier } from './meta.ts';
 import { aDesTarifs, decrireCatalogue, lireFormulaire, type Catalogue } from './catalogue.ts';
@@ -459,6 +461,17 @@ async function boite(req: Request, url: URL, env: Env): Promise<Response> {
         headers: { 'Content-Type': 'text/calendar; charset=utf-8', 'Content-Disposition': 'attachment; filename="rendez-vous.ics"' },
       });
     }
+  }
+  if (url.pathname === '/boite/whatsapp' && req.method === 'GET') {
+    const e = await lireConnexion(accesMeta(env), env.WHATSAPP_WABA_ID || WABA_PAR_DEFAUT);
+    console.log('Connexion WhatsApp :', JSON.stringify(e));
+    return pageConnexionWhatsApp(e, url.searchParams.get('m') ?? '');
+  }
+  if (url.pathname === '/boite/whatsapp' && req.method === 'POST') {
+    const f = await req.formData();
+    const r = await rebrancher(accesMeta(env), env.WHATSAPP_WABA_ID || WABA_PAR_DEFAUT, String(f.get('pin') ?? '').trim());
+    console.log('Rebranchement WhatsApp :', r.message);
+    return redirection(`/boite/whatsapp?m=${encodeURIComponent(r.message)}`);
   }
   if (url.pathname === '/boite/offres' && req.method === 'GET') {
     return pageOffres((await registre(env).lireCatalogue()) as Catalogue, url.searchParams.get('m') ?? '');

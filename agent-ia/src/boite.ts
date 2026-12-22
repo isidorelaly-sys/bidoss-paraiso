@@ -10,6 +10,7 @@
  * ensuite un cookie (HttpOnly, Secure, SameSite=Strict) valable 30 jours.
  */
 import { aDesTarifs, type Catalogue } from './catalogue.ts';
+import type { EtatConnexion } from './connexion.ts';
 import { JOURS, type Disponibilites, type RendezVous } from './rendezvous.ts';
 import { SERVICES_OFFRE, strategieClient } from './strategie.ts';
 import { lienWhatsApp, messageApproche, SECTEURS, SOURCES, STATUTS, telephoneLisible, typeLigne, whatsappPossible, type Cible, type Secteur } from './prospection.ts';
@@ -329,6 +330,7 @@ export function pageListe(conversations: ResumeConversation[], maintenant: numbe
   const bonjour = nomResponsable ? `<p>Bonjour ${echapper(nomResponsable)}</p>` : '';
   const corps = `
 <header class="entete"><span class="logo">${LOGO_SVG}</span><h1>Discussions</h1>${bonjour}</header>
+<a href="/boite/whatsapp" style="display:block;max-width:820px;margin:0 auto 8px;padding:0 16px;font:600 13.5px Inter,system-ui,sans-serif;color:var(--petrole)">L’agent ne répond plus ? Vérifier la connexion WhatsApp →</a>
 ${
   conversations.length
     ? `<div class="collant">
@@ -998,6 +1000,37 @@ export function pageRendezVous(d: Disponibilites, rdv: RendezVous[], maintenant:
 ${navigation('agenda')}
 ${toast(message)}`;
   return page('Agenda · BIDOSS Boîte', STYLE_LISTE + STYLE_OFFRES + STYLE_AGENDA, corps, 'if(history.replaceState&&location.search)history.replaceState(null,"",location.pathname);');
+}
+
+// ---------------------------------------------------------------------------
+// Connexion du numéro WhatsApp à l'agent
+// ---------------------------------------------------------------------------
+
+export function pageConnexionWhatsApp(e: EtatConnexion, message = ''): Response {
+  const v = (x?: string) => echapper(x ?? '');
+  const etat = e.ok
+    ? `<div class="etat-catalogue ok"><strong>Branché.</strong> Le ${v(e.numero)} est relié à l’agent : il reçoit les messages et y répond.</div>`
+    : e.erreur
+      ? `<div class="etat-catalogue vide"><strong>Impossible de lire l’état.</strong> ${v(e.erreur)}</div>`
+      : `<div class="etat-catalogue vide"><strong>Débranché.</strong> Meta n’envoie plus les messages du ${v(e.numero)} à l’agent. C’est ce qui arrive quand l’application WhatsApp Business est ouverte sur ce numéro. Fermez-la, puis rebranchez ci-dessous.</div>`;
+  const corps = `
+<header class="entete"><span class="logo">${LOGO_SVG}</span><h1>Connexion WhatsApp</h1></header>
+<div class="offres">
+  ${etat}
+  <section class="global">
+    <h2>Rebrancher l’agent</h2>
+    <p class="intro" style="margin:6px 0 0">À faire après avoir utilisé l’application WhatsApp Business sur le 54 : déconnectez-vous de l’application, puis entrez le code PIN à 6 chiffres de la validation en deux étapes du numéro (celui choisi lors de la mise en service).</p>
+    <form method="post" action="/boite/whatsapp">
+      <label for="pin">Code PIN</label>
+      <input id="pin" name="pin" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="off" required style="width:100%;padding:10px 12px;border-radius:9px;border:1px solid #DADDDF;font:18px Inter,system-ui,sans-serif;letter-spacing:4px;box-sizing:border-box">
+      <button class="enregistrer" type="submit" style="position:static;margin-top:12px">Rebrancher l’agent</button>
+    </form>
+  </section>
+  <p class="aide-champ">Détails Meta : statut ${v(e.statut || '?')} · plateforme ${v(e.plateforme || '?')} · abonnement ${e.abonne === undefined ? '?' : e.abonne ? 'oui' : 'non'} · qualité ${v(e.qualite || '?')}</p>
+</div>
+${navigation('discussions')}
+${toast(message)}`;
+  return page('Connexion WhatsApp · BIDOSS Boîte', STYLE_LISTE + STYLE_OFFRES, corps, 'if(history.replaceState&&location.search)history.replaceState(null,"",location.pathname);');
 }
 
 export { lienWhatsApp };

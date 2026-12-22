@@ -24,6 +24,8 @@ export interface Env {
   // --- Réglages ---
   WHATSAPP_PHONE_NUMBER_ID?: string;
   META_APP_ID?: string;
+  /** Compte WhatsApp Business (WABA) du numéro. */
+  WHATSAPP_WABA_ID?: string;
   ALERTE_WHATSAPP?: string;
   /** Clé de l'API Google Maps (Places), facultative : source de prospects en plus d'OpenStreetMap. */
   GOOGLE_PLACES_KEY?: string;
@@ -46,6 +48,7 @@ export interface Env {
 
 export const SITE = 'https://bidoss-paraiso.pages.dev';
 /** Adresse publique de l'agent (pour les liens envoyés au responsable). */
+export const WABA_PAR_DEFAUT = '893279746705605';
 export const ADRESSE_AGENT = 'https://bidoss-agent-ia.bidoss-paraiso.workers.dev';
 
 export const reglages = (env: Env) => ({
