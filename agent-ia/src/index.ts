@@ -21,6 +21,7 @@ import {
   pageConversation,
   pageAjoutCible,
   pageListe,
+  pageTournee,
   pageProspection,
   redirection,
 } from './boite.ts';
@@ -424,6 +425,7 @@ async function prospection(req: Request, url: URL, env: Env): Promise<Response> 
     return redirection(`/boite/prospection?m=${encodeURIComponent(await chercherProspects(env))}`);
   }
   if (url.pathname === '/boite/prospection/ajouter' && req.method === 'GET') return pageAjoutCible();
+  if (url.pathname === '/boite/prospection/tournee' && req.method === 'GET') return pageTournee((await reg.listerCibles()).cibles, nom);
   if (url.pathname === '/boite/prospection/ajouter' && req.method === 'POST') {
     const f = await req.formData();
     const champ = (k: string) => String(f.get(k) ?? '');
