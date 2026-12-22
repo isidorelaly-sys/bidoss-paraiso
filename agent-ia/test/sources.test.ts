@@ -94,7 +94,7 @@ describe('sources de prospects', () => {
     );
     assert.deepEqual(cibles.map((c) => [c.id, c.telephone, c.source, c.lieu]), [['r22997000001', '2290197000001', 'relance', 'Calavi']]);
     const m = messageApproche(cibles[0]!, 'Isidore');
-    assert.match(m, /^Bonjour Awa, c’est Isidore de BIDOSS PARAISO/);
+    assert.match(m, /^Bonjour Awa, ici l’équipe commerciale de BIDOSS PARAISO/);
     assert.match(m, /au sujet de votre site web/);
   });
 

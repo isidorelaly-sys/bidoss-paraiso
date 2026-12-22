@@ -202,13 +202,13 @@ export function ciblesRelance(
       majLe: maintenant,
       source: 'relance',
       message: [
-        `Bonjour${prenom ? ` ${prenom}` : ''}, c’est ${nomResponsable} de BIDOSS PARAISO.`,
+        `Bonjour${prenom ? ` ${prenom}` : ''}, ici l’équipe commerciale de BIDOSS PARAISO.`,
         '',
-        `Vous nous aviez écrit au sujet de ${sujet}. Je reviens vers vous pour savoir où vous en êtes : avez-vous encore besoin d’aide ?`,
+        `Vous nous aviez écrit au sujet de ${sujet}. Nous revenons vers vous pour savoir où vous en êtes : avez-vous encore besoin d’aide ?`,
         '',
-        'Je peux vous envoyer quelques exemples de nos réalisations et une proposition adaptée à votre budget.',
+        'Nous pouvons vous envoyer quelques exemples de nos réalisations et une proposition adaptée à votre budget.',
         '',
-        `${nomResponsable} · BIDOSS PARAISO`,
+        'L’équipe commerciale · BIDOSS PARAISO',
       ].join('\n'),
     });
   }
