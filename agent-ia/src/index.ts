@@ -20,15 +20,21 @@ import {
   pageConnexion,
   pageConversation,
   pageListe,
+  pageProspection,
   redirection,
 } from './boite.ts';
+import { chercherCibles, lienWhatsApp, messageApproche, STATUTS, type Cible, type StatutCible } from './prospection.ts';
 import { alerter } from './alertes.ts';
 import { executerCommande, type Pilotage } from './commandes.ts';
 import { reglages, type Env } from './config.ts';
 import { construireConsignes } from './consignes.ts';
 import { enBase64, lireWebhook, signalerLecture, signatureValide, type AccesMeta, type Fichier } from './meta.ts';
 import {
+  ajouterCibles,
   ajouterProspect,
+  lireCible,
+  listerCibles,
+  modifierCible,
   connexionBloquee,
   CONSERVATION_MS,
   effacerEchecsConnexion,
@@ -117,6 +123,18 @@ export class Registre extends DurableObject<Env> {
   }
   async effacerEchecsConnexion(ip: string) {
     await effacerEchecsConnexion(this.ctx.storage, ip);
+  }
+  async ajouterCibles(cibles: Cible[]) {
+    return ajouterCibles(this.ctx.storage, cibles);
+  }
+  async listerCibles() {
+    return listerCibles(this.ctx.storage);
+  }
+  async modifierCible(id: string, changement: { statut?: StatutCible; note?: string }) {
+    return modifierCible(this.ctx.storage, id, changement);
+  }
+  async lireCible(id: string) {
+    return lireCible(this.ctx.storage, id);
   }
 }
 
@@ -247,6 +265,21 @@ export default {
     if (url.pathname === '/') return new Response('Agent IA BIDOSS PARAISO : en ligne.', { headers: { 'content-type': 'text/plain; charset=utf-8' } });
     return new Response('Introuvable', { status: 404 });
   },
+
+  /** Chaque lundi matin : nouvelle recherche de cibles, et un mot au responsable s'il y en a. */
+  async scheduled(_evenement: ScheduledController, env: Env): Promise<void> {
+    try {
+      const { nouvelles, total } = await registre(env).ajouterCibles(await chercherCibles(Date.now()));
+      const r = reglages(env);
+      if (nouvelles && r.numeroAlerte) {
+        const texte = `Prospection : ${nouvelles} nouvelle(s) entreprise(s) sans site web trouvée(s) à Cotonou (${total} au total). Ouvrez l’onglet Prospection de votre boîte de réception.`;
+        const envoyee = await alerter(accesMeta(env), { numero: r.numeroAlerte, modele: env.ALERTE_MODELE, langue: env.ALERTE_MODELE_LANGUE }, texte);
+        if (!envoyee) await registre(env).garderAlerte(texte);
+      }
+    } catch (e) {
+      console.error('Prospection automatique :', e);
+    }
+  },
 } satisfies ExportedHandler<Env>;
 
 /** Boîte de réception du responsable (voir boite.ts). */
@@ -280,6 +313,8 @@ async function boite(req: Request, url: URL, env: Env): Promise<Response> {
     return url.pathname.endsWith('.csv') ? csvProspects(liste) : pageProspects(liste);
   }
 
+  if (url.pathname === '/boite/prospection' || url.pathname.startsWith('/boite/prospection/')) return prospection(req, url, env);
+
   const cible = lireChemin(url.pathname);
   if (!cible) return new Response('Introuvable', { status: 404 });
   const { canal, idClient, action } = cible;
@@ -304,6 +339,40 @@ async function boite(req: Request, url: URL, env: Env): Promise<Response> {
     const etat = await conv.lire();
     if (!etat) return new Response('Conversation introuvable', { status: 404 });
     return pageConversation(etat, Date.now(), url.searchParams.get('m') ?? '');
+  }
+  return new Response('Méthode non autorisée', { status: 405 });
+}
+
+/** Onglet Prospection de la boîte (connexion déjà vérifiée). */
+async function prospection(req: Request, url: URL, env: Env): Promise<Response> {
+  const reg = registre(env);
+  const nom = reglages(env).nomResponsable;
+  if (url.pathname === '/boite/prospection' && req.method === 'GET') {
+    const { cibles, derniere } = await reg.listerCibles();
+    return pageProspection(cibles, Date.now(), nom, derniere, url.searchParams.get('m') ?? '');
+  }
+  if (url.pathname === '/boite/prospection/chercher' && req.method === 'POST') {
+    try {
+      const { nouvelles, total } = await reg.ajouterCibles(await chercherCibles(Date.now()));
+      return redirection(`/boite/prospection?m=${encodeURIComponent(`${nouvelles} nouvelle(s) cible(s) trouvée(s), ${total} au total.`)}`);
+    } catch (e) {
+      console.error('Recherche de prospection :', e);
+      return redirection(`/boite/prospection?m=${encodeURIComponent('La carte OpenStreetMap ne répond pas pour l’instant : réessayez dans quelques minutes.')}`);
+    }
+  }
+  const m = url.pathname.match(/^\/boite\/prospection\/([nwr]\d{1,15})\/(ecrire|statut)$/);
+  if (!m) return new Response('Introuvable', { status: 404 });
+  const [, id, action] = m as unknown as [string, string, string];
+  const c = await reg.lireCible(id);
+  if (!c) return new Response('Cible introuvable', { status: 404 });
+  if (action === 'ecrire' && req.method === 'GET' && c.telephone) {
+    if (c.statut === 'a_contacter') await reg.modifierCible(id, { statut: 'contacte' });
+    return redirection(lienWhatsApp(c.telephone, messageApproche(c, nom)));
+  }
+  if (action === 'statut' && req.method === 'POST') {
+    const statut = String((await req.formData()).get('statut') ?? '');
+    if (statut in STATUTS) await reg.modifierCible(id, { statut: statut as StatutCible });
+    return redirection('/boite/prospection');
   }
   return new Response('Méthode non autorisée', { status: 405 });
 }

@@ -30,6 +30,10 @@ type = "Data"
 globs = ["**/*.woff2", "**/*.png"]
 fallthrough = true
 
+# Prospection : nouvelle recherche de cibles chaque lundi à 7 h (heure du Bénin = 6 h UTC).
+[triggers]
+crons = ["0 6 * * 1"]
+
 [observability]
 enabled = true
 
