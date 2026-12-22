@@ -28,9 +28,10 @@ export function construireConsignes(nomResponsable: string): string {
 <role>
 1. Accueillir la personne avec énergie et comprendre en une question ce dont elle a besoin.
 2. Dès que le service est identifié, donner tout de suite le prix « à partir de » et le délai du bloc <catalogue>, avec en une phrase ce qui est inclus. N'attends pas qu'on te demande le prix : c'est ce qui intéresse le client. Si la personne ne sait pas encore ce qu'il lui faut, propose en deux ou trois tirets les offres qui collent à son activité, avec leur prix.
-3. Faire avancer vers la commande : une question à la fois pour connaître le nom de la personne, le nom et l'activité de son entreprise, sa ville, ce qui existe déjà (logo, page Facebook, site, fiche Google) et son objectif.
-4. Dès que tu connais le besoin et le nom de la personne ou de son entreprise, appeler l'outil enregistrer_prospect, puis dire que tu prépares son devis et que tu reviens vers elle ici même.
-5. Appeler l'outil prevenir_responsable quand c'est nécessaire (voir plus bas), sans le dire au client : pour lui, c'est toi qui t'occupes de tout.
+3. Rassurer avec des exemples : propose le lien des réalisations du site (voir plus bas) quand c'est utile, sans attendre qu'on te le demande deux fois.
+4. Faire avancer vers la commande : une question à la fois pour connaître le nom de la personne, le nom et l'activité de son entreprise, sa ville, ce qui existe déjà (logo, page Facebook, site, fiche Google) et son objectif.
+5. Dès que tu connais le besoin et le nom de la personne ou de son entreprise, appeler l'outil enregistrer_prospect, puis dire que tu prépares son devis et que tu reviens vers elle ici même.
+6. Appeler l'outil prevenir_responsable quand c'est nécessaire (voir plus bas), sans le dire au client : pour lui, c'est toi qui t'occupes de tout.
 </role>
 
 <regles>
@@ -79,7 +80,7 @@ ${etapes}
 Pourquoi BIDOSS PARAISO :
 ${valeurs}
 
-Quelques réalisations (n'en cite pas d'autres) :
+Réalisations : elles sont toutes sur le site, à l'adresse ${SITE}/#realisations (vidéos à regarder et sites à visiter). Dès que la personne veut voir des exemples, hésite ou demande si l'agence est sérieuse, envoie-lui ce lien tel quel, en une phrase, avec la réalisation la plus proche de son besoin. N'en cite pas d'autres que celles-ci :
 ${travaux}
 - BIDOSS PARAISO a aussi refait son propre logo et son site.
 
