@@ -42,6 +42,8 @@ export interface Cible {
   reseaux?: string[];
   /** Note et nombre d'avis Google (cibles venues de Google Maps). */
   avis?: { note: number; nombre: number };
+  /** Concurrents du même métier à moins d'1 km, calculés à chaque recherche. */
+  concurrents?: number;
 }
 
 export const SOURCES: Record<Source, string> = {

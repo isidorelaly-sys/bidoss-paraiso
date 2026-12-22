@@ -4,7 +4,7 @@
  */
 import { completer, type Catalogue } from './catalogue.ts';
 import type { Cible, StatutCible } from './prospection.ts';
-import { strategiePour } from './strategie.ts';
+import { calculerConcurrents, strategiePour } from './strategie.ts';
 import type { Prospect, ResumeConversation } from './types.ts';
 import type { Stockage } from './traitement.ts';
 
@@ -150,8 +150,14 @@ export async function ajouterCibles(s: StockageListable, cibles: Cible[], mainte
     }
   }
   await s.put('prospection:derniere', { date: maintenant, trouvees: cibles.length, nouvelles });
-  const total = (await s.list({ prefix: 'cible:' })).size;
-  return { nouvelles, total };
+  // Concurrents recalculés une fois ici, pour que les pages n'aient plus rien de lourd à faire.
+  const toutes = [...(await s.list<Cible>({ prefix: 'cible:' })).entries()];
+  const nombres = calculerConcurrents(toutes.map(([, c]) => c));
+  for (let k = 0; k < toutes.length; k++) {
+    const [cle, c] = toutes[k]!;
+    if (c.concurrents !== nombres[k]) await s.put(cle, { ...c, concurrents: nombres[k] });
+  }
+  return { nouvelles, total: toutes.length };
 }
 
 export async function listerCibles(s: StockageListable): Promise<{ cibles: Cible[]; derniere?: { date: number; trouvees: number; nouvelles: number } }> {

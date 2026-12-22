@@ -507,6 +507,12 @@ details pre{white-space:pre-wrap;font:13px/1.45 Inter,system-ui,sans-serif;backg
 .cible .note{font-size:12.5px;color:var(--texte);background:#F6F4EE;border-radius:8px;padding:6px 9px;margin-top:6px}
 .feu-vert{border-radius:20px;background:#1FA855;color:#fff;font:600 13.5px Inter,system-ui,sans-serif;padding:9px 16px}
 .feu-vert::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:#fff;margin-right:7px;vertical-align:1px}
+.puces a{flex:none;border-radius:16px;padding:6px 13px;font:500 13.5px Inter,system-ui,sans-serif;background:#F0F2F2;color:#54656F}
+.puces a.actif{background:#D9ECEC;color:var(--petrole)}
+.puces a b{font-weight:600;margin-left:4px}
+.resultat{max-width:820px;margin:6px auto 0;padding:0 16px;font-size:12.5px;color:var(--gris)}
+.pagination{max-width:820px;margin:8px auto 18px;padding:0 16px;display:flex;justify-content:space-between;align-items:center;font-size:13.5px;color:var(--gris)}
+.pagination a{color:var(--petrole);font-weight:600;padding:8px 4px}
 .ajouter{border:1px solid var(--petrole);border-radius:20px;background:#fff;color:var(--petrole);font:600 13.5px Inter,system-ui,sans-serif;padding:8px 14px}
 `;
 
@@ -515,18 +521,74 @@ const ICONE_WA =
 const ICONE_TEL =
   '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1.9.4 1.8.7 2.7a2 2 0 0 1-.5 2.1L8 9.8a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.7.7a2 2 0 0 1 1.7 2z"/></svg>';
 
+/** Filtres de la page Prospection, lus dans l'adresse (?statut=…&secteur=…&page=2). */
+export interface FiltresProspection {
+  statut?: string;
+  secteur?: string;
+  source?: string;
+  tel?: string;
+  q?: string;
+  page?: number;
+}
+
+export const CIBLES_PAR_PAGE = 40;
+
+export function lireFiltres(url: URL): FiltresProspection {
+  const g = (k: string) => (url.searchParams.get(k) ?? '').slice(0, 60);
+  return { statut: g('statut'), secteur: g('secteur'), source: g('source'), tel: g('tel'), q: g('q'), page: Math.max(1, Number(g('page')) || 1) };
+}
+
+/** Une page de cibles déjà filtrée (calculée là où les cibles sont stockées). */
+export interface PageCibles {
+  cibles: Cible[];
+  filtrees: number;
+  pages: number;
+  numero: number;
+  comptes: Record<string, number>;
+  total: number;
+}
+
+/** Filtre et découpe la liste : à appeler dans le registre, pour n'envoyer que la page affichée. */
+export function filtrerCibles(toutes: Cible[], f: FiltresProspection = {}): PageCibles {
+  const comptes: Record<string, number> = {};
+  for (const c of toutes) comptes[c.statut] = (comptes[c.statut] ?? 0) + 1;
+  const q = (f.q ?? '').toLowerCase().trim();
+  const filtrees = toutes.filter(
+    (c) =>
+      (!f.statut || c.statut === f.statut) &&
+      (!f.secteur || c.secteur === f.secteur) &&
+      (!f.source || (c.source ?? 'carte') === f.source) &&
+      (!f.tel || (f.tel === 'wa' ? whatsappPossible(c) : f.tel === 'non' ? !c.telephone : !!c.telephone && !whatsappPossible(c))) &&
+      (!q || `${c.nom} ${c.categorie} ${c.lieu}`.toLowerCase().includes(q)),
+  );
+  const pages = Math.max(1, Math.ceil(filtrees.length / CIBLES_PAR_PAGE));
+  const numero = Math.min(f.page ?? 1, pages);
+  return { cibles: filtrees.slice((numero - 1) * CIBLES_PAR_PAGE, numero * CIBLES_PAR_PAGE), filtrees: filtrees.length, pages, numero, comptes, total: toutes.length };
+}
+
 export function pageProspection(
-  cibles: Cible[],
+  donnees: Cible[] | PageCibles,
   maintenant: number,
   nomResponsable: string,
   derniere?: { date: number; trouvees: number; nouvelles: number },
   message = '',
+  f: FiltresProspection = {},
 ): Response {
-  const compte = (st: string) => cibles.filter((c) => c.statut === st).length;
+  const p = Array.isArray(donnees) ? filtrerCibles(donnees, f) : donnees;
+  const { cibles, pages, numero } = p;
+  const toutes = { length: p.total };
+  const filtrees = { length: p.filtrees };
+  const compte = (st: string) => p.comptes[st] ?? 0;
+  const adresse = (changement: Partial<FiltresProspection>) => {
+    const u = new URLSearchParams();
+    for (const [k, v] of Object.entries({ ...f, page: undefined, ...changement })) if (v && !(k === 'page' && v === 1)) u.set(k, String(v));
+    const t = u.toString();
+    return `/boite/prospection${t ? `?${t}` : ''}`;
+  };
   const lignes = cibles
     .map((c) => {
-      const texte = messageApproche(c, nomResponsable || 'Isidore', cibles);
-      const st = strategieClient(c, cibles);
+      const texte = messageApproche(c, nomResponsable || 'Isidore');
+      const st = strategieClient(c);
       const offre = c.source === 'relance' ? '' : [...st.offre.map((x) => SERVICES_OFFRE[x]), ...(st.agentIa ? [SERVICES_OFFRE.agent_ia] : [])].join(' · ');
       const etoiles = '●'.repeat(st.potentiel) + '○'.repeat(3 - st.potentiel);
       const fixe = typeLigne(c.telephone) === 'fixe';
@@ -576,7 +638,7 @@ export function pageProspection(
   const secteurs = (Object.keys(SECTEURS) as Array<keyof typeof SECTEURS>).map((k) => `<option value="${k}">${SECTEURS[k]}</option>`).join('');
 
   const corps = `
-<header class="entete"><span class="logo">${LOGO_SVG}</span><h1>Prospection</h1><p>${cibles.length} cible${cibles.length > 1 ? 's' : ''}</p></header>
+<header class="entete"><span class="logo">${LOGO_SVG}</span><h1>Prospection</h1><p>${p.total} cible${p.total > 1 ? 's' : ''}</p></header>
 <div class="actions-haut">
   <p>Entreprises sans site web (carte, Google Maps, ajouts) et contacts à relancer. ${infos}</p>
   <form method="post" action="/boite/prospection/chercher" style="margin:0" onsubmit="this.querySelector('button').disabled=true;this.querySelector('button').textContent='Recherche…'"><button class="chercher" type="submit">Chercher de nouvelles cibles</button></form>
@@ -584,33 +646,37 @@ export function pageProspection(
   <a class="feu-vert" href="/boite/prospection/tournee">Feu vert</a>
 </div>
 ${
-  cibles.length
+  toutes.length
     ? `<div class="collant">
-  <input class="recherche" type="search" placeholder="Rechercher" aria-label="Rechercher une entreprise">
+  <form method="get" action="/boite/prospection" id="filtres">
+  <input class="recherche" type="search" name="q" value="${echapper(f.q ?? '')}" placeholder="Rechercher" aria-label="Rechercher une entreprise">
   <div class="puces" id="puces">
-    <button class="actif" data-filtre="">Toutes</button>
-    <button data-filtre="a_contacter">À contacter<b>${compte('a_contacter')}</b></button>
-    <button data-filtre="a_repondu">A répondu${compte('a_repondu') ? `<b>${compte('a_repondu')}</b>` : ''}</button>
-    <button data-filtre="contacte">Contactés${compte('contacte') ? `<b>${compte('contacte')}</b>` : ''}</button>
-    <button data-filtre="client">Clients${compte('client') ? `<b>${compte('client')}</b>` : ''}</button>
-    <select class="selecteur" id="secteur" aria-label="Secteur"><option value="">Tous les secteurs</option>${secteurs}</select>
-    <select class="selecteur" id="source" aria-label="Source"><option value="">Toutes les sources</option>${(Object.keys(SOURCES) as Array<keyof typeof SOURCES>).map((k) => `<option value="${k}">${SOURCES[k]}</option>`).join('')}</select>
-    <select class="selecteur" id="tel" aria-label="Numéro"><option value="wa">WhatsApp possible</option><option value="oui">Fixe ou sans WhatsApp</option><option value="non">Sans numéro</option><option value="">Tous</option></select>
+    <a class="${!f.statut ? 'actif' : ''}" href="${adresse({ statut: '' })}">Toutes</a>
+    <a class="${f.statut === 'a_contacter' ? 'actif' : ''}" href="${adresse({ statut: 'a_contacter' })}">À contacter<b>${compte('a_contacter')}</b></a>
+    <a class="${f.statut === 'a_repondu' ? 'actif' : ''}" href="${adresse({ statut: 'a_repondu' })}">A répondu${compte('a_repondu') ? `<b>${compte('a_repondu')}</b>` : ''}</a>
+    <a class="${f.statut === 'contacte' ? 'actif' : ''}" href="${adresse({ statut: 'contacte' })}">Contactés${compte('contacte') ? `<b>${compte('contacte')}</b>` : ''}</a>
+    <a class="${f.statut === 'client' ? 'actif' : ''}" href="${adresse({ statut: 'client' })}">Clients${compte('client') ? `<b>${compte('client')}</b>` : ''}</a>
+    <input type="hidden" name="statut" value="${echapper(f.statut ?? '')}">
+    <select class="selecteur" name="secteur" aria-label="Secteur" onchange="this.form.submit()"><option value="">Tous les secteurs</option>${secteurs.replace(`value="${f.secteur}"`, `value="${f.secteur}" selected`)}</select>
+    <select class="selecteur" name="source" aria-label="Source" onchange="this.form.submit()"><option value="">Toutes les sources</option>${(Object.keys(SOURCES) as Array<keyof typeof SOURCES>).map((k) => `<option value="${k}"${f.source === k ? ' selected' : ''}>${SOURCES[k]}</option>`).join('')}</select>
+    <select class="selecteur" name="tel" aria-label="Numéro" onchange="this.form.submit()">${[['', 'Tous les numéros'], ['wa', 'WhatsApp possible'], ['oui', 'Fixe ou sans WhatsApp'], ['non', 'Sans numéro']].map(([v, l]) => `<option value="${v}"${(f.tel ?? '') === v ? ' selected' : ''}>${l}</option>`).join('')}</select>
   </div>
+  </form>
 </div>
-<main>${lignes}</main>`
+<p class="resultat">${filtrees.length} cible${filtrees.length > 1 ? 's' : ''}${pages > 1 ? ` · page ${numero} sur ${pages}` : ''}</p>
+<main>${lignes || '<p class="vide">Aucune cible avec ces filtres.</p>'}</main>
+${
+  pages > 1
+    ? `<nav class="pagination">${numero > 1 ? `<a href="${adresse({ page: numero - 1 })}">← Précédentes</a>` : '<span></span>'}<span>${numero} / ${pages}</span>${numero < pages ? `<a href="${adresse({ page: numero + 1 })}">Suivantes →</a>` : '<span></span>'}</nav>`
+    : ''
+}`
     : '<div class="vide"><strong>Aucune cible pour l’instant</strong>Touchez « Chercher de nouvelles cibles » pour lancer la première recherche.</div>'
 }
 ${navigation('prospection')}
 ${toast(message)}`;
 
   const script = `
-var filtre='';var champ=document.querySelector('.recherche');var sect=document.getElementById('secteur');var tel=document.getElementById('tel');var src=document.getElementById('source');
-function appliquer(){var q=(champ&&champ.value||'').toLowerCase().trim();var s=sect?sect.value:'';var t=tel?tel.value:'';var o=src?src.value:'';document.querySelectorAll('.cible').forEach(function(c){var ok=(!q||c.dataset.recherche.indexOf(q)>=0)&&(!filtre||c.dataset.statut===filtre)&&(!s||c.dataset.secteur===s)&&(!t||c.dataset.tel===t)&&(!o||c.dataset.source===o);c.classList.toggle('cache',!ok);});}
-if(champ)champ.addEventListener('input',appliquer);[sect,tel,src].forEach(function(x){if(x)x.addEventListener('change',appliquer);});
-document.querySelectorAll('.puces button').forEach(function(b){b.addEventListener('click',function(){document.querySelectorAll('.puces button').forEach(function(x){x.classList.remove('actif')});b.classList.add('actif');filtre=b.dataset.filtre;appliquer();});});
-appliquer();
-if(history.replaceState&&location.search)history.replaceState(null,'',location.pathname);`;
+if(history.replaceState&&/[?&]m=/.test(location.search))history.replaceState(null,'',location.pathname+location.search.replace(/[?&]m=[^&]*/,'').replace(/^&/,'?'));`;
   return page('Prospection · BIDOSS Boîte', STYLE_LISTE + STYLE_PROSPECTION, corps, script);
 }
 

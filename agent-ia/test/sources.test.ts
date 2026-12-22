@@ -172,3 +172,24 @@ describe('réponse d’un prospect', () => {
   });
 
 });
+
+describe('Prospection sur une grande liste', () => {
+  it('filtre et découpe en pages de 40, avec les compteurs de toute la liste', async () => {
+    const { filtrerCibles, pageProspection, CIBLES_PAR_PAGE } = await import('../src/boite.ts');
+    const lignes = Array.from({ length: 95 }, (_, i) => `Maquis ${i} ; 97 ${String(100000 + i).slice(0, 2)} ${String(100000 + i).slice(2, 4)} ${String(100000 + i).slice(4, 6)}`);
+    const toutes = lireImport(lignes.join('\n') + '\nPharmacie Fixe ; 21 30 84 40', T);
+    toutes[0]!.statut = 'client';
+    const p1 = filtrerCibles(toutes, {});
+    assert.equal(p1.cibles.length, CIBLES_PAR_PAGE);
+    assert.equal(p1.pages, 3);
+    assert.equal(p1.comptes.client, 1);
+    const p3 = filtrerCibles(toutes, { page: 3 });
+    assert.equal(p3.cibles.length, 96 - 2 * CIBLES_PAR_PAGE);
+    assert.equal(filtrerCibles(toutes, { tel: 'oui' }).filtrees, 1, 'seule la ligne fixe');
+    assert.equal(filtrerCibles(toutes, { q: 'maquis 4' }).filtrees, 11);
+    const html = await pageProspection(p1, T, 'Isidore', undefined, '', {}).text();
+    assert.match(html, /96 cibles · page 1 sur 3/);
+    assert.match(html, /href="\/boite\/prospection\?page=2">Suivantes/);
+    assert.equal((html.match(/class="cible"/g) ?? []).length, CIBLES_PAR_PAGE);
+  });
+});
