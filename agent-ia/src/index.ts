@@ -452,7 +452,7 @@ async function prospection(req: Request, url: URL, env: Env): Promise<Response> 
   if (!c) return new Response('Cible introuvable', { status: 404 });
   if (action === 'ecrire' && req.method === 'GET' && c.telephone) {
     if (c.statut === 'a_contacter') await reg.modifierCible(id, { statut: 'contacte' });
-    return redirection(lienWhatsApp(c.telephone, messageApproche(c, nom)));
+    return redirection(lienWhatsApp(c.telephone, messageApproche(c, nom, (await reg.listerCibles()).cibles)));
   }
   if (action === 'whatsapp' && req.method === 'POST') {
     // « Pas de WhatsApp » (non) ou annulation (oui) ; une cible sans WhatsApp redevient « à contacter » par téléphone.

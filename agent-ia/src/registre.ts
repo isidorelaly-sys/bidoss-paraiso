@@ -3,6 +3,7 @@
  * Un client = une fiche : s'il précise sa demande, la fiche est complétée.
  */
 import type { Cible, StatutCible } from './prospection.ts';
+import { strategiePour } from './strategie.ts';
 import type { Prospect, ResumeConversation } from './types.ts';
 import type { Stockage } from './traitement.ts';
 
@@ -154,9 +155,17 @@ export async function ajouterCibles(s: StockageListable, cibles: Cible[], mainte
 
 export async function listerCibles(s: StockageListable): Promise<{ cibles: Cible[]; derniere?: { date: number; trouvees: number; nouvelles: number } }> {
   const cibles = [...(await s.list<Cible>({ prefix: 'cible:' })).values()];
-  // À contacter d'abord, celles avec un numéro en tête, puis par nom.
+  // À contacter d'abord, celles avec un numéro en tête.
   const ordre: Record<StatutCible, number> = { a_repondu: 0, a_contacter: 1, contacte: 2, client: 3, pas_interesse: 4 };
-  cibles.sort((a, b) => ordre[a.statut] - ordre[b.statut] || Number(!a.telephone) - Number(!b.telephone) || a.nom.localeCompare(b.nom, 'fr'));
+  // Puis le plus fort potentiel commercial d'abord (hôtel, clinique, école avant un maquis).
+  const potentiel = new Map(cibles.map((c) => [c.id, strategiePour(c).potentiel]));
+  cibles.sort(
+    (a, b) =>
+      ordre[a.statut] - ordre[b.statut] ||
+      Number(!a.telephone) - Number(!b.telephone) ||
+      potentiel.get(b.id)! - potentiel.get(a.id)! ||
+      a.nom.localeCompare(b.nom, 'fr'),
+  );
   const derniere = await s.get<{ date: number; trouvees: number; nouvelles: number }>('prospection:derniere');
   return derniere ? { cibles, derniere } : { cibles };
 }

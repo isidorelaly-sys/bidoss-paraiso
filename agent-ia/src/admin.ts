@@ -10,6 +10,7 @@ const SERVICES: Record<string, string> = {
   fiche_google: 'Fiche Google',
   reseaux_sociaux: 'Réseaux sociaux',
   video_motion_design: 'Vidéo',
+  agent_ia: 'Agent IA WhatsApp',
   autre: 'Autre',
 };
 

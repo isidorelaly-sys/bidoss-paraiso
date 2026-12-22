@@ -9,6 +9,7 @@
  * Accès : le mot de passe ADMIN_TOKEN, saisi une fois ; le navigateur garde
  * ensuite un cookie (HttpOnly, Secure, SameSite=Strict) valable 30 jours.
  */
+import { SERVICES_OFFRE, strategieClient } from './strategie.ts';
 import { lienWhatsApp, messageApproche, SECTEURS, SOURCES, STATUTS, telephoneLisible, typeLigne, whatsappPossible, type Cible, type Secteur } from './prospection.ts';
 import type { Canal, EtatConversation, ResumeConversation, Tour } from './types.ts';
 
@@ -495,6 +496,11 @@ details pre{white-space:pre-wrap;font:13px/1.45 Inter,system-ui,sans-serif;backg
 .source.s-relance{background:#FDE3DD;color:#A3301E}
 .source.s-partage,.source.s-manuel{background:#F7EBC6;color:#8A6500}
 .maps{color:var(--petrole)}
+.strategie{margin:6px 0 0;font-size:13px;background:#F6F4EE;border-radius:10px;padding:10px 12px;display:grid;grid-template-columns:auto 1fr;gap:4px 10px}
+.strategie dt{color:var(--gris);font-weight:500}
+.strategie dd{margin:0;color:var(--texte)}
+.offre{font-size:12.5px;color:var(--petrole);font-weight:500;margin-top:4px}
+.potentiel{color:var(--or);letter-spacing:1px;font-size:11px;margin-right:2px}
 .cible .note{font-size:12.5px;color:var(--texte);background:#F6F4EE;border-radius:8px;padding:6px 9px;margin-top:6px}
 .feu-vert{border-radius:20px;background:#1FA855;color:#fff;font:600 13.5px Inter,system-ui,sans-serif;padding:9px 16px}
 .feu-vert::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:#fff;margin-right:7px;vertical-align:1px}
@@ -516,7 +522,10 @@ export function pageProspection(
   const compte = (st: string) => cibles.filter((c) => c.statut === st).length;
   const lignes = cibles
     .map((c) => {
-      const texte = messageApproche(c, nomResponsable || 'Isidore');
+      const texte = messageApproche(c, nomResponsable || 'Isidore', cibles);
+      const st = strategieClient(c, cibles);
+      const offre = c.source === 'relance' ? '' : [...st.offre.map((x) => SERVICES_OFFRE[x]), ...(st.agentIa ? [SERVICES_OFFRE.agent_ia] : [])].join(' · ');
+      const etoiles = '●'.repeat(st.potentiel) + '○'.repeat(3 - st.potentiel);
       const fixe = typeLigne(c.telephone) === 'fixe';
       const ecrire = !c.telephone
         ? '<span class="sans-tel">Pas de numéro sur la carte</span>'
@@ -535,12 +544,23 @@ export function pageProspection(
   <div class="milieu">
     <div class="nom">${echapper(c.nom)}</div>
     <div class="detail"><span class="source s-${c.source ?? 'carte'}">${SOURCES[c.source ?? 'carte']}</span>${echapper(c.categorie || SECTEURS[c.secteur])} · ${echapper(c.lieu)}${c.lien ? ` · <a class="maps" href="${echapper(c.lien)}" target="_blank" rel="noopener">Voir sur la carte</a>` : ''}</div>
+    ${offre ? `<div class="offre"><span class="potentiel" title="Potentiel commercial">${etoiles}</span> ${echapper(offre)}</div>` : ''}
     ${c.note ? `<div class="note">${echapper(c.note)}</div>` : ''}
     ${c.telephone ? `<div class="tel">${echapper(telephoneLisible(c.telephone))} ${etiquetteWa}</div>` : ''}
     <div class="boutons">
       ${ecrire}
       <form method="post" action="/boite/prospection/${encodeURIComponent(c.id)}/statut" style="margin:0"><select class="statut s-${c.statut}" name="statut" onchange="this.form.submit()" aria-label="Statut">${options}</select></form>
     </div>
+    ${
+      c.source === 'relance'
+        ? ''
+        : `<details><summary>Stratégie</summary><dl class="strategie">
+      <dt>Objectif</dt><dd>${echapper(st.objectif)}</dd>
+      <dt>Point fort</dt><dd>${echapper(st.pointFort)}</dd>
+      <dt>À améliorer</dt><dd>${echapper(st.manque)}</dd>
+      <dt>Argument clé</dt><dd>${echapper(st.argumentCle)}</dd>
+    </dl></details>`
+    }
     <details><summary>Voir le message</summary><pre>${echapper(texte)}</pre></details>
   </div>
 </div>`;
@@ -687,9 +707,10 @@ export function pageTournee(cibles: Cible[], nomResponsable: string): Response {
       id: c.id,
       nom: c.nom,
       detail: `${c.categorie || SECTEURS[c.secteur]} · ${c.lieu}`,
+      offre: c.source === 'relance' ? 'Relance' : strategieClient(c).offre.map((x) => SERVICES_OFFRE[x]).join(' · '),
       tel: c.telephone,
       telLisible: telephoneLisible(c.telephone),
-      message: messageApproche(c, nomResponsable || 'Isidore'),
+      message: messageApproche(c, nomResponsable || 'Isidore', cibles),
     }));
   // JSON dans une balise <script> : on neutralise « < » pour qu'aucun nom ne puisse fermer la balise.
   const donnees = JSON.stringify(file).replace(/</g, '\\u003c');

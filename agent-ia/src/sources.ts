@@ -47,6 +47,8 @@ type LieuGoogle = {
   location?: { latitude?: number; longitude?: number };
   primaryTypeDisplayName?: { text?: string };
   businessStatus?: string;
+  rating?: number;
+  userRatingCount?: number;
 };
 
 const CHAMPS_GOOGLE = [
@@ -60,6 +62,8 @@ const CHAMPS_GOOGLE = [
   'places.location',
   'places.primaryTypeDisplayName',
   'places.businessStatus',
+  'places.rating',
+  'places.userRatingCount',
   'nextPageToken',
 ].join(',');
 
@@ -87,6 +91,7 @@ export function lireGoogle(lieux: LieuGoogle[], secteur: Secteur, maintenant: nu
       majLe: maintenant,
       source: 'google',
       ...(l.googleMapsUri ? { lien: l.googleMapsUri } : {}),
+      ...(l.rating && l.userRatingCount ? { avis: { note: l.rating, nombre: l.userRatingCount } } : {}),
     });
   }
   return cibles;
@@ -155,6 +160,7 @@ const SERVICES_LISIBLES: Record<string, string> = {
   fiche_google: 'votre fiche Google',
   reseaux_sociaux: 'vos réseaux sociaux',
   video_motion_design: 'votre vidéo',
+  agent_ia: 'votre assistant IA WhatsApp',
 };
 
 /**
