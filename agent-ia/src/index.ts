@@ -10,6 +10,7 @@
 import Anthropic from '@anthropic-ai/sdk';
 import { DurableObject } from 'cloudflare:workers';
 import { csvProspects, pageProspects } from './admin.ts';
+import { ressourceBoite } from './ressources.ts';
 import {
   cookieConnexion,
   cookieDeconnexion,
@@ -250,6 +251,9 @@ export default {
 
 /** Boîte de réception du responsable (voir boite.ts). */
 async function boite(req: Request, url: URL, env: Env): Promise<Response> {
+  // Logo, icônes, polices, manifeste : publics (aucune donnée), nécessaires à la page de connexion.
+  const fichier = req.method === 'GET' ? ressourceBoite(url.pathname) : null;
+  if (fichier) return fichier;
   if (!env.ADMIN_TOKEN) return pageConnexion(false, true);
   const attendu = await empreinte(env.ADMIN_TOKEN);
 
@@ -269,7 +273,7 @@ async function boite(req: Request, url: URL, env: Env): Promise<Response> {
   if (!egal(lireCookie(req), attendu)) return pageConnexion();
 
   if (url.pathname === '/boite' && req.method === 'GET') {
-    return pageListe(await registre(env).conversations(200), Date.now());
+    return pageListe(await registre(env).conversations(200), Date.now(), reglages(env).nomResponsable);
   }
   if ((url.pathname === '/boite/prospects' || url.pathname === '/boite/prospects.csv') && req.method === 'GET') {
     const liste = await registre(env).lister(2000);

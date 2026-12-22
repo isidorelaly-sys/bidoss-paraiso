@@ -24,6 +24,12 @@ new_sqlite_classes = ["ConversationClient", "Registre"]
 [ai]
 binding = "AI"
 
+# Polices et icônes de la boîte de réception, intégrées au Worker.
+[[rules]]
+type = "Data"
+globs = ["**/*.woff2", "**/*.png"]
+fallthrough = true
+
 [observability]
 enabled = true
 
