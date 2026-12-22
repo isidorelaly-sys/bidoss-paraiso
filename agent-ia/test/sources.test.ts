@@ -155,3 +155,20 @@ describe('vérification des numéros WhatsApp', () => {
     assert.equal((liste.match(/\/ecrire"/g) ?? []).length, 1, 'un seul bouton Écrire, pour le mobile');
   });
 });
+
+describe('réponse d’un prospect', () => {
+  it('retrouve la cible par son numéro et la passe en « A répondu » une seule fois', async () => {
+    const { ciblePourTelephone } = await import('../src/registre.ts');
+    const s = new StockageMemoire();
+    const [a] = lireImport('Hôtel du Lac ; 97 00 00 01', T);
+    a!.statut = 'contacte';
+    await ajouterCibles(s, [a!], T);
+    const r1 = await ciblePourTelephone(s, '2290197000001', T);
+    assert.equal(r1?.nouvelle, true);
+    assert.equal(r1?.cible.statut, 'a_repondu');
+    const r2 = await ciblePourTelephone(s, '2290197000001', T);
+    assert.equal(r2?.nouvelle, false);
+    assert.equal(await ciblePourTelephone(s, '2290199999999', T), null);
+  });
+
+});

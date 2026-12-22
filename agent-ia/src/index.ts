@@ -35,11 +35,13 @@ import {
   messageApproche,
   SECTEURS,
   STATUTS,
+  telephoneBenin,
   type Cible,
   type Secteur,
   type StatutCible,
 } from './prospection.ts';
 import { chercherGoogle, ciblesRelance, GOOGLE_REQUETES_PAR_MOIS } from './sources.ts';
+import { listeOffre, strategieClient } from './strategie.ts';
 import { alerter } from './alertes.ts';
 import { executerCommande, type Pilotage } from './commandes.ts';
 import { reglages, type Env } from './config.ts';
@@ -48,6 +50,7 @@ import { enBase64, lireWebhook, signalerLecture, signatureValide, type AccesMeta
 import {
   ajouterCibles,
   ajouterProspect,
+  ciblePourTelephone,
   compterRequetesGoogle,
   requetesGoogleRestantes,
   lireCible,
@@ -155,6 +158,9 @@ export class Registre extends DurableObject<Env> {
   async lireCible(id: string) {
     return lireCible(this.ctx.storage, id);
   }
+  async ciblePourTelephone(telephone: string) {
+    return ciblePourTelephone(this.ctx.storage, telephone);
+  }
   async requetesGoogleRestantes() {
     return requetesGoogleRestantes(this.ctx.storage, GOOGLE_REQUETES_PAR_MOIS);
   }
@@ -237,6 +243,21 @@ function dependances(env: Env, ctx: DurableObjectState): Dependances {
     ...(env.AI ? { transcrire: (f: Fichier) => transcrire(env, f) } : {}),
     ...(secours ? { secours } : {}),
     indexer: (resume) => registre(env).indexer(resume),
+    reponseProspection: async (idClient) => {
+      const r = await registre(env).ciblePourTelephone(telephoneBenin(idClient) || idClient);
+      if (!r) return null;
+      const st = strategieClient(r.cible);
+      return {
+        nouvelle: r.nouvelle,
+        infos: {
+          entreprise: r.cible.nom,
+          metier: r.cible.categorie || SECTEURS[r.cible.secteur],
+          offre: r.cible.source === 'relance' ? 'relance' : listeOffre(st.offre) + (st.agentIa ? ' et un assistant IA WhatsApp' : ''),
+          objectif: st.objectif,
+          argumentCle: st.argumentCle,
+        },
+      };
+    },
     maintenant: () => Date.now(),
   };
 }

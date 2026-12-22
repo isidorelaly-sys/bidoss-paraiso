@@ -9,7 +9,7 @@
  * Ce fichier ne dépend pas de Cloudflare : tout ce qu'il utilise lui est donné
  * (stockage, réveil, envoi…), ce qui permet de le tester sur un ordinateur.
  */
-import { adapterFormat, faireRepondre, type AppelClaude, type ContexteTour, type EntreeTour } from './agent.ts';
+import { adapterFormat, faireRepondre, type AppelClaude, type ContexteTour, type EntreeTour, type InfosProspection } from './agent.ts';
 import { envoyerTexte, enBase64, telechargerPiece, type AccesMeta, type Fichier } from './meta.ts';
 import type { DemandeSecours } from './secours.ts';
 import type { Canal, EchoHumain, EtatConversation, MessageEntrant, Prospect, ResumeConversation, Tour } from './types.ts';
@@ -49,6 +49,11 @@ export interface Dependances {
    * Renvoie une chaîne vide si la réponse est écartée.
    */
   secours?(demande: DemandeSecours): Promise<string>;
+  /**
+   * Si ce numéro WhatsApp a été contacté en prospection : ce qu'on lui a proposé.
+   * La cible passe en « A répondu » ; `nouvelle` vaut vrai la première fois.
+   */
+  reponseProspection?(idClient: string): Promise<{ infos: InfosProspection; nouvelle: boolean } | null>;
   /** Met à jour la liste des conversations de la boîte de réception (facultatif, ne doit pas échouer). */
   indexer?(resume: ResumeConversation): Promise<void>;
   maintenant(): number;
@@ -181,8 +186,26 @@ export class Traitement {
       return;
     }
 
+    // Un prospect contacté qui répond : l'agent reprend la proposition, et le responsable est prévenu.
+    let prospection: InfosProspection | undefined;
+    if (canal === 'whatsapp' && this.d.reponseProspection) {
+      const r = await this.d.reponseProspection(idClient).catch((e) => {
+        console.warn('Prospection, recherche du numéro :', e);
+        return null;
+      });
+      if (r) {
+        prospection = r.infos;
+        if (r.nouvelle) {
+          await this.d.alerter(
+            `Un prospect a répondu : ${r.infos.entreprise} (${nomAffiche(etat)}).\nMessage : ${couper(entree.texte, 600)}\nL'agent lui répond et reprend la proposition (${r.infos.offre}).\n${lienClient(canal, idClient)}`,
+          );
+        }
+      }
+    }
+
     const contexte: ContexteTour = {
       canal,
+      ...(prospection ? { prospection } : {}),
       ...(etat.nomProfil ? { nomProfil: etat.nomProfil } : {}),
       maintenant: new Date(this.d.maintenant()),
       ...(etat.prospectLe ? { prospectLe: etat.prospectLe } : {}),
