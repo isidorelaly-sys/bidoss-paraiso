@@ -1,3 +1,5 @@
+import { listeOffre, strategieClient, type InfosClient } from './strategie.ts';
+
 /**
  * Agent de prospection : trouve des entreprises de Cotonou sans site web sur OpenStreetMap
  * (carte libre et gratuite), prépare une fiche et un message d'approche pour chacune.
@@ -36,6 +38,10 @@ export interface Cible {
   message?: string;
   /** false quand WhatsApp a indiqué que ce numéro n'a pas de compte. */
   whatsapp?: boolean;
+  /** Réseaux sociaux déjà connus (OpenStreetMap) : « facebook », « instagram ». */
+  reseaux?: string[];
+  /** Note et nombre d'avis Google (cibles venues de Google Maps). */
+  avis?: { note: number; nombre: number };
 }
 
 export const SOURCES: Record<Source, string> = {
@@ -165,6 +171,10 @@ export function lireOverpass(reponse: { elements?: ElementOsm[] }, maintenant: n
     const id = `${e.type[0]}${e.id}`;
     if (vues.has(id)) continue;
     vues.add(id);
+    const reseaux = [
+      t['contact:facebook'] ?? t.facebook ? 'facebook' : '',
+      t['contact:instagram'] ?? t.instagram ? 'instagram' : '',
+    ].filter(Boolean);
     const lieu = [t['addr:suburb'] ?? t['addr:neighbourhood'] ?? t['addr:quarter'], t['addr:street']].filter(Boolean).join(', ') || 'Cotonou';
     cibles.push({
       id,
@@ -181,6 +191,7 @@ export function lireOverpass(reponse: { elements?: ElementOsm[] }, maintenant: n
       ajouteLe: maintenant,
       majLe: maintenant,
       source: 'carte',
+      ...(reseaux.length ? { reseaux } : {}),
     });
   }
   return cibles;
@@ -228,30 +239,29 @@ export async function chercherCibles(maintenant: number, zone = ZONE_COTONOU): P
   throw new Error(`OpenStreetMap injoignable : ${echecs.join(' | ')}`);
 }
 
-const ACCROCHES: Record<Secteur, string> = {
-  restauration:
-    'Aujourd’hui, beaucoup de clients cherchent où manger sur Google et WhatsApp avant de se déplacer. Un site simple avec votre menu, vos photos et un bouton WhatsApp peut vous amener de nouvelles tables chaque semaine.',
-  hebergement:
-    'Les voyageurs réservent de plus en plus en ligne. Un site avec vos chambres, vos prix et une réservation directe par WhatsApp vous évite les commissions des plateformes.',
-  sante:
-    'Quand un patient cherche une pharmacie ou une clinique ouverte près de chez lui, il regarde d’abord Google. Une fiche Google à jour et un petit site vous rendent faciles à trouver, avec vos horaires et votre numéro.',
-  commerce:
-    'Vos clients regardent souvent sur Internet avant de venir. Un site ou une page soignée avec vos produits, vos prix et un bouton WhatsApp peut vous apporter de nouveaux clients.',
-  autre:
-    'Aujourd’hui, vos futurs clients vous cherchent d’abord sur Internet. Un site simple, une fiche Google et un bouton WhatsApp peuvent vous en amener de nouveaux chaque semaine.',
-};
-
-/** Message d'approche prérempli, à relire et envoyer depuis le WhatsApp du responsable. */
-export function messageApproche(c: Pick<Cible, 'nom' | 'secteur'> & { message?: string }, nomResponsable: string): string {
+/**
+ * Message d'approche prérempli, à relire et envoyer depuis le WhatsApp du responsable.
+ * Il propose l'offre adaptée au métier (voir strategie.ts), jamais un site à tout le monde.
+ */
+export function messageApproche(
+  c: InfosClient & { message?: string },
+  nomResponsable: string,
+  toutes: InfosClient[] = [],
+): string {
   if (c.message) return c.message;
+  const st = strategieClient(c, toutes);
+  // Court et direct : une accroche personnelle, la promesse, l'offre, une question facile.
+  const promesse = `${st.argument.split(/(?<=[.!?])\s/)[0]}`;
+  const offre = listeOffre(st.offre);
   return [
-    `Bonjour ${c.nom} 👋`,
+    'Bonjour 👋',
+    `Je suis ${nomResponsable}, de BIDOSS PARAISO, agence digitale à Cotonou. Je vous écris pour ${c.nom}.`,
     '',
-    `Je suis ${nomResponsable}, de BIDOSS PARAISO, une agence de Cotonou qui aide les entreprises à être visibles sur Internet : site web, fiche Google, réseaux sociaux et logo.`,
+    st.argumentCle,
     '',
-    `J’ai vu que ${c.nom} n’avait pas encore de site web. ${ACCROCHES[c.secteur]}`,
+    `${promesse} Pour vous aider à obtenir ${st.objectif}, je vous propose ${offre}${st.agentIa ? ', plus un assistant IA qui répond à vos clients sur WhatsApp, même la nuit' : ''}.`,
     '',
-    'Seriez-vous d’accord pour en parler quelques minutes cette semaine ? Je peux vous montrer des exemples.',
+    'Je peux vous montrer quelques exemples en 5 minutes, sans engagement. Ça vous intéresse ? Répondez simplement OUI.',
     '',
     `${nomResponsable} · BIDOSS PARAISO`,
   ].join('\n');

@@ -67,6 +67,7 @@ Promesse : ${seo.ogTitre} ${seo.description}
 Services :
 ${listeServices}
 - Vidéo motion design : des vidéos animées pour présenter une marque ou un produit sur les réseaux.
+- Agent IA WhatsApp : un assistant qui répond tout seul aux messages WhatsApp et Facebook de l'entreprise, jour et nuit. Il renseigne les clients, recueille les commandes ou les demandes de rendez-vous, et prévient le responsable quand il faut intervenir. C'est le même type d'assistant que toi : tu peux en parler comme exemple vivant.
 
 Méthode, en quatre étapes :
 ${etapes}

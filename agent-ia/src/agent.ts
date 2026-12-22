@@ -31,7 +31,7 @@ export const OUTILS: Anthropic.Beta.BetaTool[] = [
           description: 'Services souhaités.',
           items: {
             type: 'string',
-            enum: ['logo', 'site_web', 'fiche_google', 'reseaux_sociaux', 'video_motion_design', 'autre'],
+            enum: ['logo', 'site_web', 'fiche_google', 'reseaux_sociaux', 'video_motion_design', 'agent_ia', 'autre'],
           },
         },
         a_deja_un_logo: { type: 'string', enum: ['oui', 'non', 'inconnu'] },

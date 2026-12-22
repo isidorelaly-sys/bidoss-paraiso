@@ -404,6 +404,7 @@ const SERVICES: Record<string, string> = {
   fiche_google: 'fiche Google',
   reseaux_sociaux: 'réseaux sociaux',
   video_motion_design: 'vidéo motion design',
+  agent_ia: 'agent IA WhatsApp',
   autre: 'autre',
 };
 
