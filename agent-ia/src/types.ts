@@ -89,6 +89,8 @@ export interface ResumeConversation {
   dernier?: Tour;
   /** Date du dernier message du client : au-delà de 24 h, WhatsApp bloque les messages libres. */
   dernierClientLe?: number;
+  /** Messages du client à la suite, sans réponse depuis (pastille de la liste). */
+  nonRepondus?: number;
   pauseJusqua?: number;
   majLe: number;
 }

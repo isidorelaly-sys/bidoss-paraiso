@@ -416,6 +416,11 @@ export function resumer(e: EtatConversation): ResumeConversation {
     ...(e.nomProfil ? { nomProfil: e.nomProfil } : {}),
     ...(dernier ? { dernier } : {}),
     ...(dernierClient ? { dernierClientLe: dernierClient.date } : {}),
+    ...(() => {
+      let n = 0;
+      for (let i = e.tours.length - 1; i >= 0 && e.tours[i]!.role === 'client'; i--) n++;
+      return n ? { nonRepondus: n } : {};
+    })(),
     ...(e.pauseJusqua ? { pauseJusqua: e.pauseJusqua } : {}),
     majLe: e.majLe,
   };

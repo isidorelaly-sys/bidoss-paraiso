@@ -48,18 +48,6 @@ function libelleJour(ms: number, maintenant: number): string {
 const nom = (r: { nomProfil?: string; canal: Canal; idClient: string }) =>
   r.nomProfil || (r.canal === 'whatsapp' ? `+${r.idClient}` : `Messenger ${r.idClient}`);
 
-function avatar(r: { nomProfil?: string; idClient: string }, actif = false): string {
-  const base = (r.nomProfil ?? '').trim();
-  const initiales = base
-    ? base
-        .split(/\s+/)
-        .slice(0, 2)
-        .map((m) => [...m][0]!.toUpperCase())
-        .join('')
-    : '#';
-  return `<span class="ini${actif ? ' actif' : ''}">${echapper(initiales)}</span>`;
-}
-
 export const cheminConversation = (canal: Canal, idClient: string) =>
   `/boite/c/${canal}/${encodeURIComponent(idClient)}`;
 
@@ -131,8 +119,8 @@ button{font:inherit}
 .bouton-fin svg{width:15px;height:15px}
 .carre{width:32px;height:32px;padding:0;justify-content:center}
 @media (max-width:420px){.bouton-fin .libelle{display:none}.bouton-fin.avec-libelle{width:32px;height:32px;padding:0;justify-content:center}}
-.ini{width:34px;height:34px;border-radius:50%;background:#EEF1F1;color:#4B5559;font:600 12px Inter,system-ui,sans-serif;display:inline-grid;place-items:center;flex:none;letter-spacing:.3px}
-.ini.actif{background:var(--petrole);color:#fff}
+.av{width:50px;height:50px;border-radius:50%;color:#fff;font:600 17px Montserrat,system-ui,sans-serif;display:inline-grid;place-items:center;flex:none;letter-spacing:.3px}
+.av.anonyme{background:#C9D2D6}
 main{max-width:820px;margin:0 auto}
 .toast{position:fixed;left:50%;top:calc(env(safe-area-inset-top) + 112px);transform:translateX(-50%);background:var(--encre);color:#fff;font-size:13.5px;padding:9px 14px;border-radius:8px;z-index:20;max-width:92vw;animation:apparait .2s ease,disparait .3s ease 4s forwards}
 @keyframes apparait{from{opacity:0;transform:translate(-50%,-6px)}}
@@ -218,95 +206,136 @@ export function pageConnexion(erreur = false, nonConfigure = false, bloque = fal
 // ---------------------------------------------------------------------------
 
 const STYLE_LISTE = `
-.onglets{display:flex;gap:20px;padding:0 16px;max-width:820px;margin:0 auto;font:500 13.5px Inter,system-ui,sans-serif;color:var(--gris);overflow-x:auto;scrollbar-width:none}
-.onglets button{background:none;border:0;padding:6px 0 10px;color:inherit;cursor:pointer;white-space:nowrap;font:inherit}
-.onglets button.actif{color:var(--encre);box-shadow:inset 0 -2px var(--petrole)}
-.onglets b{font-weight:500;color:var(--petrole);margin-left:4px}
-.recherche{display:block;width:calc(100% - 32px);margin:12px 16px 6px;padding:9px 12px 9px 34px;border-radius:8px;border:0;background:var(--fond-2) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%239AA1A5' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cpath d='M20 20l-3.5-3.5'/%3E%3C/svg%3E") no-repeat 11px center/16px;font:15px Inter,system-ui,sans-serif;outline:none;color:var(--encre)}
-.recherche:focus{box-shadow:0 0 0 2px rgba(7,85,96,.2)}
-.conv{display:flex;gap:12px;padding:12px 16px;border-bottom:1px solid #F0F1F1}
-.conv:hover{background:#FAFBFB}
-.conv .milieu{flex:1;min-width:0}
-.conv .l1{display:flex;align-items:center;gap:7px}
-.conv .nom{font:500 15px Inter,system-ui,sans-serif;color:var(--texte);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.conv time{margin-left:auto;font-size:12px;color:var(--gris-clair);flex:none}
-.conv .apercu{margin:2px 0 0;font-size:14px;color:var(--gris);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.conv .qui{color:var(--petrole);font-weight:500}
-.conv.important .nom{color:var(--encre);font-weight:600}
-.conv.important .apercu{color:var(--texte)}
-.point{width:7px;height:7px;border-radius:50%;flex:none}
-.point.attente{background:var(--corail)}
-.point.main{background:var(--or)}
-.canal{font-size:11px;color:var(--gris-clair);border:1px solid var(--filet);border-radius:4px;padding:0 5px;flex:none}
-.legende{display:flex;gap:14px;padding:14px 16px 28px;font-size:12px;color:var(--gris-clair)}
-.legende span{display:inline-flex;align-items:center;gap:6px}
+body{padding-bottom:calc(76px + env(safe-area-inset-bottom))}
+.entete{padding:calc(env(safe-area-inset-top) + 18px) 16px 6px;max-width:820px;margin:0 auto;display:flex;align-items:center;gap:10px}
+.entete .logo{width:28px;height:28px;flex:none}.entete .logo svg{width:28px;height:28px;display:block}
+.entete h1{font:700 24px/1.1 Montserrat,system-ui,sans-serif;letter-spacing:-.4px;color:var(--nuit);margin:0;flex:1}
+.entete p{margin:0;font-size:12.5px;color:var(--gris)}
+.collant{position:sticky;top:0;z-index:4;background:#fff;padding:8px 0 6px;max-width:820px;margin:0 auto}
+.recherche{display:block;width:calc(100% - 32px);margin:0 16px;padding:10px 14px 10px 40px;border-radius:22px;border:0;background:#F0F2F2 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238696A0' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cpath d='M20 20l-3.5-3.5'/%3E%3C/svg%3E") no-repeat 14px center/17px;font:15px Inter,system-ui,sans-serif;outline:none;color:var(--encre)}
+.recherche:focus{box-shadow:0 0 0 2px rgba(7,85,96,.25)}
+.puces{display:flex;gap:8px;padding:10px 16px 2px;overflow-x:auto;scrollbar-width:none;white-space:nowrap}
+.puces::-webkit-scrollbar{display:none}
+.puces button{flex:none;border:0;background:#F0F2F2;color:#54656F;border-radius:16px;padding:6px 13px;font:500 13.5px Inter,system-ui,sans-serif;cursor:pointer}
+.puces button.actif{background:#D9ECEC;color:var(--petrole)}
+.puces b{font-weight:600;margin-left:4px}
+.conv{display:flex;gap:13px;align-items:center;padding:10px 16px;max-width:820px;margin:0 auto}
+.conv:active{background:#F5F6F6}
+.conv .milieu{flex:1;min-width:0;border-bottom:1px solid #EEF0F1;padding:4px 0 14px;margin-bottom:-10px}
+.conv:last-child .milieu{border-bottom:0}
+.conv .l1,.conv .l2{display:flex;align-items:center;gap:8px}
+.conv .nom{font:600 16px Inter,system-ui,sans-serif;color:#111B21;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.conv time{margin-left:auto;font-size:12px;color:#667781;flex:none}
+.conv.nouveau time{color:var(--petrole);font-weight:600}
+.conv .apercu{flex:1;margin:3px 0 0;font-size:14px;color:#667781;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.conv .qui{color:var(--petrole)}
+.compteur{min-width:20px;height:20px;border-radius:10px;padding:0 6px;display:grid;place-items:center;background:var(--petrole);color:#fff;font:600 11.5px Inter,system-ui,sans-serif;flex:none}
+.compteur.urgent{background:var(--corail)}
+.etiquette{font:600 11px Inter,system-ui,sans-serif;border-radius:10px;padding:2px 8px;flex:none}
+.etiquette.main{color:#8A6500;background:#F7EBC6}
+.etiquette.messenger{color:#1F4FB2;background:#E3ECFF}
 .vide{padding:72px 24px;text-align:center;color:var(--gris)}
 .vide strong{display:block;color:var(--encre);font-weight:600;margin-bottom:4px}
 .cache{display:none!important}
+.navigation{position:fixed;left:0;right:0;bottom:0;z-index:6;background:#fff;border-top:1px solid #EEF0F1;padding:8px 0 calc(8px + env(safe-area-inset-bottom));display:flex;justify-content:space-around}
+.navigation a,.navigation button{background:none;border:0;display:flex;flex-direction:column;align-items:center;gap:4px;color:#54656F;font:500 11.5px Inter,system-ui,sans-serif;cursor:pointer;min-width:80px}
+.navigation .pilule{width:56px;height:30px;border-radius:15px;display:grid;place-items:center}
+.navigation svg{width:22px;height:22px}
+.navigation .actif{color:var(--petrole)}.navigation .actif .pilule{background:#D9ECEC}
+.navigation form{margin:0}
 `;
+
+const COULEURS = ['#2F7F86', '#B98A2E', '#3F8F66', '#C2654F', '#4C6A9A', '#7C6A9E', '#5E7F3A'];
+
+/** Avatar coloré (couleur stable pour un même client) ; silhouette grise sans nom de profil. */
+function avatarCouleur(r: { nomProfil?: string; idClient: string }, taille = 50): string {
+  const base = (r.nomProfil ?? '').trim();
+  const dimensions = taille === 50 ? '' : `width:${taille}px;height:${taille}px;font-size:${Math.round(taille * 0.36)}px;`;
+  if (!base) {
+    const t = Math.round(taille * 0.44);
+    return `<span class="av anonyme" style="${dimensions}"><svg width="${t}" height="${t}" viewBox="0 0 24 24" fill="#fff"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0z"/></svg></span>`;
+  }
+  let h = 0;
+  for (const c of r.idClient) h = (h * 31 + c.charCodeAt(0)) >>> 0;
+  const initiales = base
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((m) => [...m][0]!.toUpperCase())
+    .join('');
+  return `<span class="av" style="${dimensions}background:${COULEURS[h % COULEURS.length]}">${echapper(initiales)}</span>`;
+}
+
+const NAV_ICONES = {
+  discussions: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg>',
+  prospects: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="9" cy="8" r="4"/><path d="M2 21a7 7 0 0 1 14 0"/><path d="M16 4a4 4 0 0 1 0 8M22 21a7 7 0 0 0-4-6.3"/></svg>',
+  quitter: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="M16 17l5-5-5-5"/><path d="M21 12H9"/></svg>',
+};
 
 export function pageListe(conversations: ResumeConversation[], maintenant: number, nomResponsable = ''): Response {
   let aTraiter = 0;
   let enMain = 0;
+  let nouveaux = 0;
+  let messenger = 0;
   const lignes = conversations
     .map((c) => {
       const enPause = !!c.pauseJusqua && c.pauseJusqua > maintenant;
       const attend = enPause && c.dernier?.role === 'client';
-      // Mis en avant : le client a écrit en dernier (il attend une réponse de quelqu'un).
-      const important = c.dernier?.role === 'client';
+      const n = c.dernier?.role === 'client' ? Math.max(1, c.nonRepondus ?? 1) : 0;
       if (attend) aTraiter++;
       if (enPause) enMain++;
-      const qui = c.dernier && c.dernier.role !== 'client' ? `<span class="qui">${c.dernier.role === 'agent' ? 'Agent' : 'Vous'}</span> ` : '';
-      const point = attend ? '<i class="point attente" title="À traiter"></i>' : enPause ? '<i class="point main" title="Vous avez la main"></i>' : '';
-      const canal = c.canal === 'messenger' ? '<span class="canal">Messenger</span>' : '';
+      if (n) nouveaux++;
+      if (c.canal === 'messenger') messenger++;
+      const qui = c.dernier && c.dernier.role !== 'client' ? `<span class="qui">${c.dernier.role === 'agent' ? 'Agent' : 'Vous'} :</span> ` : '';
+      const droite = n
+        ? `<span class="compteur${attend ? ' urgent' : ''}" title="${attend ? 'Attend votre réponse' : 'Nouveaux messages'}">${n}</span>`
+        : enPause
+          ? '<span class="etiquette main">vous</span>'
+          : c.canal === 'messenger'
+            ? '<span class="etiquette messenger">Messenger</span>'
+            : '';
+      const etats = [attend ? 'attente' : '', enPause ? 'main' : 'agent', n ? 'nouveau' : '', c.canal].filter(Boolean).join(' ');
       const recherche = `${nom(c)} ${c.idClient} ${c.dernier?.texte ?? ''}`.toLowerCase();
-      return `<a class="conv${important ? ' important' : ''}" href="${cheminConversation(c.canal, c.idClient)}" data-etat="${attend ? 'attente ' : ''}${enPause ? 'main' : 'agent'}" data-recherche="${echapper(recherche)}">
-  ${avatar(c, important)}
+      return `<a class="conv${n ? ' nouveau' : ''}" href="${cheminConversation(c.canal, c.idClient)}" data-etat="${etats}" data-recherche="${echapper(recherche)}">
+  ${avatarCouleur(c)}
   <span class="milieu">
-    <span class="l1"><span class="nom">${echapper(nom(c))}</span>${point}${canal}<time>${c.dernier ? quand(c.dernier.date, maintenant) : ''}</time></span>
-    <p class="apercu">${qui}${echapper(c.dernier?.texte ?? '')}</p>
+    <span class="l1"><span class="nom">${echapper(nom(c))}</span><time>${c.dernier ? quand(c.dernier.date, maintenant) : ''}</time></span>
+    <span class="l2"><span class="apercu">${qui}${echapper(c.dernier?.texte ?? '')}</span>${droite}</span>
   </span>
 </a>`;
     })
     .join('\n');
 
-  const sousTitre = `${nomResponsable ? `Bonjour ${echapper(nomResponsable)} · ` : ''}${conversations.length} conversation${conversations.length > 1 ? 's' : ''}`;
+  const bonjour = nomResponsable ? `<p>Bonjour ${echapper(nomResponsable)}</p>` : '';
   const corps = `
-<header class="haut">
-  <div class="ligne-haut">
-    <span class="logo">${LOGO_SVG}</span>
-    <span class="titre"><h1>Boîte de réception</h1><p>${sousTitre}</p></span>
-    <a class="bouton-fin avec-libelle" href="/boite/prospects" title="Prospects" aria-label="Prospects">${ICONES.prospects}<span class="libelle">Prospects</span></a>
-    <form method="post" action="/boite/deconnexion" style="margin:0"><button class="bouton-fin carre" type="submit" title="Quitter" aria-label="Quitter">${ICONES.sortir}</button></form>
-  </div>
-  ${
-    conversations.length
-      ? `<nav class="onglets" id="onglets">
-    <button class="actif" data-filtre="">Toutes</button>
-    <button data-filtre="attente">À traiter${aTraiter ? `<b>${aTraiter}</b>` : ''}</button>
-    <button data-filtre="main">Ma main${enMain ? `<b>${enMain}</b>` : ''}</button>
-    <button data-filtre="agent">Agent</button>
-  </nav>`
-      : ''
-  }
-</header>
-<main>
+<header class="entete"><span class="logo">${LOGO_SVG}</span><h1>Discussions</h1>${bonjour}</header>
 ${
   conversations.length
-    ? `<input class="recherche" type="search" placeholder="Rechercher" aria-label="Rechercher un nom, un numéro, un message">
-<div id="liste">${lignes}</div>
-<p class="legende"><span><i class="point attente"></i>À traiter</span><span><i class="point main"></i>Vous avez la main</span></p>`
+    ? `<div class="collant">
+  <input class="recherche" type="search" placeholder="Rechercher" aria-label="Rechercher un nom, un numéro, un message">
+  <div class="puces" id="puces">
+    <button class="actif" data-filtre="">Toutes</button>
+    <button data-filtre="nouveau">Non lues${nouveaux ? `<b>${nouveaux}</b>` : ''}</button>
+    <button data-filtre="attente">À traiter${aTraiter ? `<b>${aTraiter}</b>` : ''}</button>
+    <button data-filtre="main">Ma main${enMain ? `<b>${enMain}</b>` : ''}</button>
+    ${messenger ? '<button data-filtre="messenger">Messenger</button>' : ''}
+  </div>
+</div>
+<main id="liste">${lignes}</main>`
     : `<div class="vide"><strong>Aucune conversation pour l’instant</strong>Elles apparaîtront ici dès le prochain message d’un client.</div>`
 }
-</main>`;
+<nav class="navigation">
+  <a class="actif" href="/boite"><span class="pilule">${NAV_ICONES.discussions}</span>Discussions</a>
+  <a href="/boite/prospects"><span class="pilule">${NAV_ICONES.prospects}</span>Prospects</a>
+  <form method="post" action="/boite/deconnexion"><button type="submit"><span class="pilule">${NAV_ICONES.quitter}</span>Quitter</button></form>
+</nav>`;
 
-  // Recherche, onglets, et mise à jour de la liste toutes les 20 s sans recharger la page.
+  // Recherche, filtres, et mise à jour de la liste toutes les 20 s sans recharger la page.
   const script = `
 var filtre='';var champ=document.querySelector('.recherche');
 function appliquer(){var q=(champ&&champ.value||'').toLowerCase().trim();document.querySelectorAll('.conv').forEach(function(c){var ok=(!q||c.dataset.recherche.indexOf(q)>=0)&&(!filtre||c.dataset.etat.split(' ').indexOf(filtre)>=0);c.classList.toggle('cache',!ok);});}
 if(champ)champ.addEventListener('input',appliquer);
-document.querySelectorAll('.onglets button').forEach(function(b){b.addEventListener('click',function(){document.querySelectorAll('.onglets button').forEach(function(x){x.classList.remove('actif')});b.classList.add('actif');filtre=b.dataset.filtre;appliquer();});});
-setInterval(function(){if(document.hidden)return;fetch(location.pathname,{credentials:'same-origin'}).then(function(r){return r.ok?r.text():null}).then(function(t){if(!t)return;var d=new DOMParser().parseFromString(t,'text/html');var n=d.getElementById('liste'),a=document.getElementById('liste');if(n&&a){a.innerHTML=n.innerHTML;appliquer();}var f=d.querySelectorAll('.onglets button'),g=document.querySelectorAll('.onglets button');g.forEach(function(b,i){if(f[i])b.innerHTML=f[i].innerHTML;});}).catch(function(){});},20000);`;
+document.querySelectorAll('.puces button').forEach(function(b){b.addEventListener('click',function(){document.querySelectorAll('.puces button').forEach(function(x){x.classList.remove('actif')});b.classList.add('actif');filtre=b.dataset.filtre;appliquer();});});
+setInterval(function(){if(document.hidden)return;fetch(location.pathname,{credentials:'same-origin'}).then(function(r){return r.ok?r.text():null}).then(function(t){if(!t)return;var d=new DOMParser().parseFromString(t,'text/html');var n=d.getElementById('liste'),a=document.getElementById('liste');if(n&&a){a.innerHTML=n.innerHTML;appliquer();}var f=d.querySelectorAll('.puces button'),g=document.querySelectorAll('.puces button');g.forEach(function(b,i){if(f[i])b.innerHTML=f[i].innerHTML;});}).catch(function(){});},20000);`;
   return page('BIDOSS Boîte', STYLE_LISTE, corps, script);
 }
 
@@ -338,9 +367,9 @@ body{display:flex;flex-direction:column;min-height:100%;background:#F6F4EE}
 .humain{background:var(--petrole);color:#fff;align-self:flex-end;border-bottom-right-radius:4px}
 .repondre{position:sticky;bottom:0;background:#fff;border-top:1px solid var(--filet);padding:10px 12px;padding-bottom:max(10px,env(safe-area-inset-bottom))}
 .repondre .boite-saisie{max-width:820px;margin:0 auto;display:flex;gap:8px;align-items:flex-end}
-.repondre textarea{flex:1;min-height:42px;max-height:160px;padding:10px 12px;border-radius:10px;border:1px solid #DADDDF;font:16px/1.35 Inter,system-ui,sans-serif;resize:none;outline:none}
+.repondre textarea{flex:1;min-height:44px;max-height:160px;padding:11px 16px;border-radius:22px;border:1px solid #DADDDF;font:16px/1.35 Inter,system-ui,sans-serif;resize:none;outline:none}
 .repondre textarea:focus{border-color:var(--petrole);box-shadow:0 0 0 3px rgba(7,85,96,.12)}
-.repondre button{width:42px;height:42px;border-radius:10px;border:0;background:var(--petrole);color:#fff;display:grid;place-items:center;cursor:pointer;flex:none}
+.repondre button{width:44px;height:44px;border-radius:50%;border:0;background:var(--petrole);color:#fff;display:grid;place-items:center;cursor:pointer;flex:none}
 .repondre button svg{width:20px;height:20px}
 .repondre :disabled{opacity:.4;cursor:not-allowed}
 .vide{color:var(--gris);text-align:center;margin:48px 0}
@@ -396,7 +425,7 @@ export function pageConversation(etat: EtatConversation, maintenant: number, mes
 <header class="haut">
   <div class="ligne-haut">
     <a class="bouton-fin carre" href="/boite" aria-label="Retour">${ICONES.retour}</a>
-    ${avatar(etat)}
+    ${avatarCouleur(etat, 38)}
     <span class="titre"><h1>${echapper(nom(etat))}</h1><p>${echapper(sousTitre)}</p></span>
     ${lienWa}
   </div>
