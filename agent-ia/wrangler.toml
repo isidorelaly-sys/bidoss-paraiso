@@ -32,7 +32,7 @@ fallthrough = true
 
 # Prospection : nouvelle recherche de cibles chaque lundi à 7 h (heure du Bénin = 6 h UTC).
 [triggers]
-crons = ["0 6 * * 1"]
+crons = ["0 6 * * 1", "*/10 * * * *"]
 
 [observability]
 enabled = true

@@ -293,7 +293,7 @@ function navigation(actif: 'discussions' | 'prospection' | 'prospects' | 'offres
 </nav>`;
 }
 
-export function pageListe(conversations: ResumeConversation[], maintenant: number, nomResponsable = ''): Response {
+export function pageListe(conversations: ResumeConversation[], maintenant: number, nomResponsable = '', debranche = false): Response {
   let aTraiter = 0;
   let enMain = 0;
   let nouveaux = 0;
@@ -330,7 +330,11 @@ export function pageListe(conversations: ResumeConversation[], maintenant: numbe
   const bonjour = nomResponsable ? `<p>Bonjour ${echapper(nomResponsable)}</p>` : '';
   const corps = `
 <header class="entete"><span class="logo">${LOGO_SVG}</span><h1>Discussions</h1>${bonjour}</header>
-<a href="/boite/whatsapp" style="display:block;max-width:820px;margin:0 auto 8px;padding:0 16px;font:600 13.5px Inter,system-ui,sans-serif;color:var(--petrole)">L’agent ne répond plus ? Vérifier la connexion WhatsApp →</a>
+${
+  debranche
+    ? '<a href="/boite/whatsapp" style="display:block;max-width:788px;margin:0 auto 10px;padding:12px 14px;border-radius:12px;background:#FDE7E4;color:#8C1D18;font:600 14px Inter,system-ui,sans-serif">Le 54 est débranché : l’agent ne reçoit plus les messages. Touchez ici pour le rebrancher →</a>'
+    : '<a href="/boite/whatsapp" style="display:block;max-width:820px;margin:0 auto 8px;padding:0 16px;font:600 13.5px Inter,system-ui,sans-serif;color:var(--petrole)">L’agent ne répond plus ? Vérifier la connexion WhatsApp →</a>'
+}
 ${
   conversations.length
     ? `<div class="collant">

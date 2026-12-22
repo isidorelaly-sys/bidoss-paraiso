@@ -202,6 +202,12 @@ export class Registre extends DurableObject<Env> {
     const { cibles } = await listerCibles(this.ctx.storage);
     return cibles.filter((c) => c.statut === 'a_contacter' && whatsappPossible(c)).slice(0, max);
   }
+  async noterConnexion(ok: boolean, le: number) {
+    await this.ctx.storage.put('connexion', { ok, le });
+  }
+  async etatConnexion() {
+    return (await this.ctx.storage.get<{ ok: boolean; le: number }>('connexion')) ?? null;
+  }
   async blocAgenda(canal: string, idClient: string) {
     const maintenant = Date.now();
     const d = await lireDisponibilites(this.ctx.storage);
@@ -392,7 +398,14 @@ export default {
   },
 
   /** Chaque lundi matin : nouvelle recherche de cibles, et un mot au responsable s'il y en a. */
-  async scheduled(_evenement: ScheduledController, env: Env): Promise<void> {
+  async scheduled(evenement: ScheduledController, env: Env): Promise<void> {
+    // Toutes les 10 minutes : le 54 est-il toujours relié à l'agent ?
+    if (evenement.cron === '*/10 * * * *') {
+      const e = await lireConnexion(accesMeta(env), env.WHATSAPP_WABA_ID || WABA_PAR_DEFAUT);
+      console.log(`Veille connexion WhatsApp : ${e.ok ? 'branché' : 'DÉBRANCHÉ'} ${JSON.stringify(e)}`);
+      await registre(env).noterConnexion(e.ok, Date.now());
+      return;
+    }
     try {
       const bilan = await chercherProspects(env);
       const r = reglages(env);
@@ -431,7 +444,9 @@ async function boite(req: Request, url: URL, env: Env): Promise<Response> {
   if (!egal(lireCookie(req), attendu)) return pageConnexion();
 
   if (url.pathname === '/boite' && req.method === 'GET') {
-    return pageListe(await registre(env).conversations(200), Date.now(), reglages(env).nomResponsable);
+    const reg = registre(env);
+    const connexion = (await reg.etatConnexion()) as { ok: boolean; le: number } | null;
+    return pageListe(await reg.conversations(200), Date.now(), reglages(env).nomResponsable, connexion?.ok === false);
   }
   if ((url.pathname === '/boite/prospects' || url.pathname === '/boite/prospects.csv') && req.method === 'GET') {
     const liste = await registre(env).lister(2000);
