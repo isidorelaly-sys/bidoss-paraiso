@@ -1,6 +1,6 @@
 /**
- * Page privée des prospects : /prospects?cle=VOTRE_ADMIN_TOKEN
- * (et /prospects.csv?cle=… pour l'ouvrir dans Excel ou Google Sheets).
+ * Page privée des prospects : /boite/prospects (même connexion que la boîte de réception),
+ * et /boite/prospects.csv pour l'ouvrir dans Excel ou Google Sheets.
  */
 import type { FicheProspect } from './registre.ts';
 
@@ -21,7 +21,7 @@ const date = (ms: number) =>
 
 const contact = (p: FicheProspect) => (p.canal === 'whatsapp' ? `+${p.idClient}` : `Messenger m:${p.idClient}`);
 
-export function pageProspects(liste: FicheProspect[], cle: string): Response {
+export function pageProspects(liste: FicheProspect[]): Response {
   const lignes = liste
     .map((p) => {
       const lien = p.canal === 'whatsapp' ? `<a href="https://wa.me/${echapper(p.idClient)}">${echapper(contact(p))}</a>` : echapper(contact(p));
@@ -43,7 +43,7 @@ export function pageProspects(liste: FicheProspect[], cle: string): Response {
   body{margin:0;font:15px/1.5 Inter,system-ui,sans-serif;background:#F6F3EC;color:#243238}
   header{background:#04343C;color:#F6F3EC;padding:20px 24px;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
   h1{font:800 20px Montserrat,system-ui,sans-serif;margin:0}
-  header a{color:#F6F3EC;background:#075560;padding:8px 14px;border-radius:8px;text-decoration:none;font-weight:600}
+  header a{margin-left:8px;color:#F6F3EC;background:#075560;padding:8px 14px;border-radius:8px;text-decoration:none;font-weight:600}
   main{padding:16px;overflow-x:auto}
   table{border-collapse:collapse;width:100%;min-width:860px;background:#fff;border-radius:10px;overflow:hidden}
   th{background:#075560;color:#F6F3EC;text-align:left;padding:10px;font-weight:600}
@@ -53,14 +53,20 @@ export function pageProspects(liste: FicheProspect[], cle: string): Response {
   a{color:#075560}
   p{padding:0 8px}
 </style></head><body>
-<header><h1>Prospects de l'agent IA (${liste.length})</h1><a href="/prospects.csv?cle=${encodeURIComponent(cle)}">Télécharger pour Excel</a></header>
+<header><h1>Prospects de l'agent IA (${liste.length})</h1><a href="/boite">Conversations</a><a href="/boite/prospects.csv">Télécharger pour Excel</a></header>
 <main>${
     liste.length
       ? `<table><thead><tr><th>Date</th><th>Client</th><th>Activité · ville</th><th>Services</th><th>Besoin</th><th>Contact</th></tr></thead><tbody>${lignes}</tbody></table>`
       : '<p>Aucun prospect pour l’instant.</p>'
   }</main></body></html>`;
   return new Response(html, {
-    headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'x-robots-tag': 'noindex' },
+    headers: {
+      'content-type': 'text/html; charset=utf-8',
+      'cache-control': 'no-store',
+      'x-robots-tag': 'noindex',
+      'x-frame-options': 'DENY',
+      'referrer-policy': 'no-referrer',
+    },
   });
 }
 

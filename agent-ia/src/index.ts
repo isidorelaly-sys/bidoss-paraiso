@@ -3,9 +3,8 @@
  *
  *   GET  /webhook         vérification de l'adresse par Meta (une seule fois)
  *   POST /webhook         messages WhatsApp et Messenger envoyés par Meta
- *   GET  /prospects       liste des prospects (protégée par ADMIN_TOKEN)
- *   GET  /prospects.csv   la même liste pour Excel
  *   GET  /boite           boîte de réception du responsable (mot de passe ADMIN_TOKEN)
+ *   GET  /boite/prospects liste des prospects (même connexion), et /boite/prospects.csv pour Excel
  *   GET  /                « en ligne »
  */
 import Anthropic from '@anthropic-ai/sdk';
@@ -27,10 +26,22 @@ import { executerCommande, type Pilotage } from './commandes.ts';
 import { reglages, type Env } from './config.ts';
 import { construireConsignes } from './consignes.ts';
 import { enBase64, lireWebhook, signalerLecture, signatureValide, type AccesMeta, type Fichier } from './meta.ts';
-import { ajouterProspect, garderAlerte, indexerConversation, listerConversations, listerProspects, viderAlertes } from './registre.ts';
+import {
+  ajouterProspect,
+  connexionBloquee,
+  CONSERVATION_MS,
+  effacerEchecsConnexion,
+  garderAlerte,
+  indexerConversation,
+  listerConversations,
+  listerProspects,
+  noterEchecConnexion,
+  oublierClient,
+  viderAlertes,
+} from './registre.ts';
 import { repondreSecours, type DemandeSecours } from './secours.ts';
 import { Traitement, type Dependances } from './traitement.ts';
-import type { Canal, EchoHumain, MessageEntrant, Prospect, ResumeConversation } from './types.ts';
+import type { Canal, EchoHumain, EtatConversation, MessageEntrant, Prospect, ResumeConversation } from './types.ts';
 
 // ---------------------------------------------------------------------------
 // Une « boîte » par client : elle garde l'historique et traite les messages dans l'ordre.
@@ -60,6 +71,17 @@ export class ConversationClient extends DurableObject<Env> {
   }
   override async alarm() {
     await this.traitement().reveil();
+    // Plus rien en attente : prochain réveil le jour où la conversation aura 3 ans sans activité.
+    if (await this.ctx.storage.get('attente')) return;
+    const etat = await this.ctx.storage.get<EtatConversation>('etat');
+    if (!etat) return;
+    const limite = etat.majLe + CONSERVATION_MS;
+    if (Date.now() < limite) {
+      await this.ctx.storage.setAlarm(limite);
+      return;
+    }
+    await registre(this.env).oublier(etat.canal, etat.idClient);
+    await this.ctx.storage.deleteAll();
   }
 }
 
@@ -82,6 +104,18 @@ export class Registre extends DurableObject<Env> {
   }
   async conversations(limite: number) {
     return listerConversations(this.ctx.storage, limite);
+  }
+  async oublier(canal: string, idClient: string) {
+    await oublierClient(this.ctx.storage, canal, idClient);
+  }
+  async connexionBloquee(ip: string) {
+    return connexionBloquee(this.ctx.storage, ip);
+  }
+  async noterEchecConnexion(ip: string) {
+    await noterEchecConnexion(this.ctx.storage, ip);
+  }
+  async effacerEchecsConnexion(ip: string) {
+    await effacerEchecsConnexion(this.ctx.storage, ip);
   }
 }
 
@@ -204,12 +238,8 @@ export default {
       return new Response('Méthode non autorisée', { status: 405 });
     }
 
-    if (url.pathname === '/prospects' || url.pathname === '/prospects.csv') {
-      const cle = cleAdmin(req, url);
-      if (!env.ADMIN_TOKEN || !cle || !egal(cle, env.ADMIN_TOKEN)) return new Response('Accès refusé', { status: 401 });
-      const liste = await registre(env).lister(2000);
-      return url.pathname.endsWith('.csv') ? csvProspects(liste) : pageProspects(liste, cle);
-    }
+    // Ancienne adresse : le mot de passe ne passe plus dans l'adresse.
+    if (url.pathname === '/prospects' || url.pathname === '/prospects.csv') return redirection('/boite/prospects');
 
     if (url.pathname === '/boite' || url.pathname.startsWith('/boite/')) return boite(req, url, env);
 
@@ -224,8 +254,15 @@ async function boite(req: Request, url: URL, env: Env): Promise<Response> {
   const attendu = await empreinte(env.ADMIN_TOKEN);
 
   if (url.pathname === '/boite/connexion' && req.method === 'POST') {
+    const ip = req.headers.get('cf-connecting-ip') ?? 'inconnue';
+    const reg = registre(env);
+    if (await reg.connexionBloquee(ip)) return pageConnexion(true, false, true);
     const cle = String((await req.formData()).get('cle') ?? '');
-    if (!egal(cle, env.ADMIN_TOKEN)) return pageConnexion(true);
+    if (!egal(cle, env.ADMIN_TOKEN)) {
+      await reg.noterEchecConnexion(ip);
+      return pageConnexion(true);
+    }
+    await reg.effacerEchecsConnexion(ip);
     return redirection('/boite', cookieConnexion(attendu));
   }
   if (url.pathname === '/boite/deconnexion' && req.method === 'POST') return redirection('/boite', cookieDeconnexion());
@@ -233,6 +270,10 @@ async function boite(req: Request, url: URL, env: Env): Promise<Response> {
 
   if (url.pathname === '/boite' && req.method === 'GET') {
     return pageListe(await registre(env).conversations(200), Date.now());
+  }
+  if ((url.pathname === '/boite/prospects' || url.pathname === '/boite/prospects.csv') && req.method === 'GET') {
+    const liste = await registre(env).lister(2000);
+    return url.pathname.endsWith('.csv') ? csvProspects(liste) : pageProspects(liste);
   }
 
   const cible = lireChemin(url.pathname);
@@ -301,11 +342,6 @@ async function recevoirWebhook(req: Request, env: Env, ctx: ExecutionContext): P
     return new Response('Erreur temporaire', { status: 500 });
   }
   return new Response('EVENT_RECEIVED', { status: 200 });
-}
-
-function cleAdmin(req: Request, url: URL): string {
-  const entete = req.headers.get('authorization') ?? '';
-  return entete.startsWith('Bearer ') ? entete.slice(7).trim() : (url.searchParams.get('cle') ?? '');
 }
 
 function egal(a: string, b: string): boolean {

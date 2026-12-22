@@ -1,7 +1,18 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { cookieConnexion, empreinte, lireChemin, lireCookie, pageConversation, pageListe } from '../src/boite.ts';
-import { indexerConversation, listerConversations } from '../src/registre.ts';
+import {
+  BLOCAGE_MS,
+  connexionBloquee,
+  CONSERVATION_MS,
+  effacerEchecsConnexion,
+  ECHECS_MAX,
+  indexerConversation,
+  listerConversations,
+  listerProspects,
+  noterEchecConnexion,
+  oublierClient,
+} from '../src/registre.ts';
 import { Traitement } from '../src/traitement.ts';
 import type { EtatConversation, ResumeConversation } from '../src/types.ts';
 import { dependancesTest, fauxClaude, fauxMeta, StockageMemoire } from './aides.ts';
@@ -32,7 +43,7 @@ describe('boîte de réception', () => {
     await indexerConversation(s, r('1', 10));
     await indexerConversation(s, r('2', 30));
     await indexerConversation(s, r('1', 50));
-    assert.deepEqual((await listerConversations(s)).map((c) => c.idClient), ['1', '2']);
+    assert.deepEqual((await listerConversations(s, 200, 100)).map((c) => c.idClient), ['1', '2']);
   });
 
   it('met la liste à jour à chaque modification de conversation', async () => {
@@ -70,5 +81,36 @@ describe('boîte de réception', () => {
   it('affiche le nom ou le numéro dans la liste', async () => {
     const html = await pageListe([{ canal: 'whatsapp', idClient: '22961201852', majLe: MAINTENANT }], MAINTENANT).text();
     assert.match(html, /\+22961201852/);
+  });
+
+  it('bloque une adresse après trop de mots de passe faux, puis la libère', async () => {
+    const s = new StockageMemoire();
+    for (let i = 0; i < ECHECS_MAX - 1; i++) await noterEchecConnexion(s, '1.2.3.4', MAINTENANT);
+    assert.equal(await connexionBloquee(s, '1.2.3.4', MAINTENANT), false);
+    await noterEchecConnexion(s, '1.2.3.4', MAINTENANT);
+    assert.equal(await connexionBloquee(s, '1.2.3.4', MAINTENANT), true);
+    assert.equal(await connexionBloquee(s, '5.6.7.8', MAINTENANT), false, 'les autres adresses ne sont pas touchées');
+    assert.equal(await connexionBloquee(s, '1.2.3.4', MAINTENANT + BLOCAGE_MS), false, 'débloquée après 15 minutes');
+    await effacerEchecsConnexion(s, '1.2.3.4');
+    assert.equal(await connexionBloquee(s, '1.2.3.4', MAINTENANT), false);
+  });
+
+  it('supprime les conversations et fiches de plus de 3 ans', async () => {
+    const s = new StockageMemoire();
+    const vieux = MAINTENANT - CONSERVATION_MS - 1;
+    await indexerConversation(s, { canal: 'whatsapp', idClient: 'ancien', majLe: vieux });
+    await indexerConversation(s, { canal: 'whatsapp', idClient: 'recent', majLe: MAINTENANT });
+    await s.put('prospect:whatsapp:ancien', { canal: 'whatsapp', idClient: 'ancien', date: vieux, services: [] });
+    assert.deepEqual((await listerConversations(s, 200, MAINTENANT)).map((c) => c.idClient), ['recent']);
+    assert.deepEqual(await listerProspects(s, 500, MAINTENANT), []);
+    assert.equal(await s.get('conv:whatsapp:ancien'), undefined);
+  });
+
+  it('oublie un client sur demande', async () => {
+    const s = new StockageMemoire();
+    await indexerConversation(s, { canal: 'whatsapp', idClient: 'x', majLe: MAINTENANT });
+    await s.put('prospect:whatsapp:x', { idClient: 'x' });
+    await oublierClient(s, 'whatsapp', 'x');
+    assert.equal(s.donnees.size, 0);
   });
 });
