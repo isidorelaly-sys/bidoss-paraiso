@@ -45,6 +45,8 @@ export interface Env {
 }
 
 export const SITE = 'https://bidoss-paraiso.pages.dev';
+/** Adresse publique de l'agent (pour les liens envoyés au responsable). */
+export const ADRESSE_AGENT = 'https://bidoss-agent-ia.bidoss-paraiso.workers.dev';
 
 export const reglages = (env: Env) => ({
   modele: env.MODELE?.trim() || 'claude-sonnet-5-6',

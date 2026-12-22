@@ -3,6 +3,7 @@
  * Un client = une fiche : s'il précise sa demande, la fiche est complétée.
  */
 import { completer, type Catalogue } from './catalogue.ts';
+import { creneauxLibres, disponibilitesParDefaut, type Disponibilites, type RendezVous } from './rendezvous.ts';
 import type { Cible, StatutCible } from './prospection.ts';
 import { calculerConcurrents, strategiePour } from './strategie.ts';
 import type { Prospect, ResumeConversation } from './types.ts';
@@ -240,4 +241,65 @@ export async function lireCatalogue(s: StockageListable): Promise<Catalogue> {
 
 export async function ecrireCatalogue(s: StockageListable, c: Catalogue): Promise<void> {
   await s.put('catalogue', c);
+}
+
+// ---------------------------------------------------------------------------
+// Agenda : disponibilités et rendez-vous (clés « agenda:dispo » et « rdv:<début>:<id> »)
+// ---------------------------------------------------------------------------
+
+const RDV_GARDES_MS = 90 * 86_400_000; // les rendez-vous passés sont effacés après 90 jours
+
+export async function lireDisponibilites(s: StockageListable): Promise<Disponibilites> {
+  return (await s.get<Disponibilites>('agenda:dispo')) ?? disponibilitesParDefaut();
+}
+
+export async function ecrireDisponibilites(s: StockageListable, d: Disponibilites): Promise<void> {
+  await s.put('agenda:dispo', d);
+}
+
+/** Rendez-vous non annulés à partir de `depuis`, du plus proche au plus lointain. */
+export async function listerRendezVous(s: StockageListable, depuis: number, maintenant = depuis): Promise<RendezVous[]> {
+  const tous = [...(await s.list<RendezVous>({ prefix: 'rdv:' })).entries()];
+  const garder: RendezVous[] = [];
+  for (const [cle, r] of tous) {
+    if (r.fin < maintenant - RDV_GARDES_MS) await s.delete(cle);
+    else if (!r.annuleLe && r.fin > depuis) garder.push(r);
+  }
+  return garder.sort((a, b) => a.debut - b.debut);
+}
+
+/**
+ * Réserve un créneau s'il est encore libre (le registre traite une demande à la fois :
+ * deux clients ne peuvent pas obtenir le même créneau).
+ */
+export async function reserverRendezVous(
+  s: StockageListable,
+  r: Omit<RendezVous, 'id' | 'fin' | 'creeLe'>,
+  maintenant: number,
+): Promise<{ ok: true; rdv: RendezVous } | { ok: false; libres: number[] }> {
+  const d = await lireDisponibilites(s);
+  const pris = await listerRendezVous(s, maintenant);
+  const libres = creneauxLibres(d, pris, maintenant, 500);
+  if (!libres.includes(r.debut)) return { ok: false, libres: libres.slice(0, 8) };
+  const rdv: RendezVous = { ...r, id: crypto.randomUUID(), fin: r.debut + d.dureeMin * 60_000, creeLe: maintenant };
+  await s.put(`rdv:${String(rdv.debut).padStart(15, '0')}:${rdv.id}`, rdv);
+  return { ok: true, rdv };
+}
+
+/** Annule les rendez-vous à venir d'un client (ou un seul, par son identifiant). Renvoie ceux annulés. */
+export async function annulerRendezVous(
+  s: StockageListable,
+  qui: { canal: string; idClient: string } | { id: string },
+  maintenant: number,
+): Promise<RendezVous[]> {
+  const annules: RendezVous[] = [];
+  for (const [cle, r] of (await s.list<RendezVous>({ prefix: 'rdv:' })).entries()) {
+    if (r.annuleLe || r.fin < maintenant) continue;
+    const vise = 'id' in qui ? r.id === qui.id : r.canal === qui.canal && r.idClient === qui.idClient;
+    if (!vise) continue;
+    const a = { ...r, annuleLe: maintenant };
+    await s.put(cle, a);
+    annules.push(a);
+  }
+  return annules;
 }

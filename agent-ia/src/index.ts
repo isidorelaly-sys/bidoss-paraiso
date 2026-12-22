@@ -24,6 +24,7 @@ import {
   lireFiltres,
   pageListe,
   pageOffres,
+  pageRendezVous,
   pageTournee,
   type FiltresProspection,
   type PageCibles,
@@ -50,11 +51,24 @@ import { chercherGoogle, ciblesRelance, GOOGLE_REQUETES_PAR_MOIS } from './sourc
 import { listeOffre, strategieClient } from './strategie.ts';
 import { alerter } from './alertes.ts';
 import { executerCommande, type Pilotage } from './commandes.ts';
-import { reglages, type Env } from './config.ts';
+import { ADRESSE_AGENT, reglages, type Env } from './config.ts';
 import { construireConsignes } from './consignes.ts';
 import { enBase64, lireWebhook, signalerLecture, signatureValide, type AccesMeta, type Fichier } from './meta.ts';
 import { aDesTarifs, decrireCatalogue, lireFormulaire, type Catalogue } from './catalogue.ts';
 import {
+  creneauxLibres,
+  decrireAgenda,
+  fichierIcs,
+  lireFormulaireDispo,
+  type Disponibilites,
+  type RendezVous,
+} from './rendezvous.ts';
+import {
+  annulerRendezVous,
+  ecrireDisponibilites,
+  lireDisponibilites,
+  listerRendezVous,
+  reserverRendezVous,
   ajouterCibles,
   ajouterProspect,
   ciblePourTelephone,
@@ -186,6 +200,30 @@ export class Registre extends DurableObject<Env> {
     const { cibles } = await listerCibles(this.ctx.storage);
     return cibles.filter((c) => c.statut === 'a_contacter' && whatsappPossible(c)).slice(0, max);
   }
+  async blocAgenda(canal: string, idClient: string) {
+    const maintenant = Date.now();
+    const d = await lireDisponibilites(this.ctx.storage);
+    if (!d.actif) return null;
+    const rdv = await listerRendezVous(this.ctx.storage, maintenant);
+    return decrireAgenda(
+      d,
+      creneauxLibres(d, rdv, maintenant, 300),
+      rdv.filter((r) => r.canal === canal && r.idClient === idClient),
+    );
+  }
+  async reserverRendezVous(r: Omit<RendezVous, 'id' | 'fin' | 'creeLe'>) {
+    return reserverRendezVous(this.ctx.storage, r, Date.now());
+  }
+  async annulerRendezVous(qui: { canal: string; idClient: string } | { id: string }) {
+    return annulerRendezVous(this.ctx.storage, qui, Date.now());
+  }
+  async agenda() {
+    const maintenant = Date.now();
+    return { dispo: await lireDisponibilites(this.ctx.storage), rdv: await listerRendezVous(this.ctx.storage, maintenant - 3 * 3600_000, maintenant) };
+  }
+  async ecrireDisponibilites(d: Disponibilites) {
+    await ecrireDisponibilites(this.ctx.storage, d);
+  }
   async ciblePourTelephone(telephone: string) {
     return ciblePourTelephone(this.ctx.storage, telephone);
   }
@@ -258,6 +296,12 @@ function dependances(env: Env, ctx: DurableObjectState): Dependances {
     pauseHeures: r.pauseHeures,
     delaiRegroupementMs: r.delaiRegroupementMs,
     relanceApresMs: r.relanceHeures * 3600_000,
+    agenda: {
+      bloc: (canal, id) => registre(env).blocAgenda(canal, id),
+      reserver: async (rdv) => (await registre(env).reserverRendezVous(rdv)) as { ok: true; rdv: RendezVous } | { ok: false; libres: number[] },
+      annuler: async (canal, id) => (await registre(env).annulerRendezVous({ canal, idClient: id })) as RendezVous[],
+      lienAgenda: `${ADRESSE_AGENT}/boite/rendez-vous`,
+    },
     actif: r.actif,
     numeroResponsable: r.numeroAlerte,
     alerter: async (texte) => {
@@ -392,6 +436,30 @@ async function boite(req: Request, url: URL, env: Env): Promise<Response> {
     return url.pathname.endsWith('.csv') ? csvProspects(liste) : pageProspects(liste);
   }
 
+  if (url.pathname === '/boite/rendez-vous' && req.method === 'GET') {
+    const a = (await registre(env).agenda()) as { dispo: Disponibilites; rdv: RendezVous[] };
+    return pageRendezVous(a.dispo, a.rdv, Date.now(), url.searchParams.get('m') ?? '');
+  }
+  if (url.pathname === '/boite/rendez-vous' && req.method === 'POST') {
+    await registre(env).ecrireDisponibilites(lireFormulaireDispo(await req.formData(), Date.now()));
+    return redirection(`/boite/rendez-vous?m=${encodeURIComponent('Disponibilités enregistrées.')}`);
+  }
+  const rdvAction = /^\/boite\/rendez-vous\/([0-9a-f-]{36})\/(annuler|ics)$/.exec(url.pathname);
+  if (rdvAction) {
+    const [, id, action] = rdvAction;
+    if (action === 'annuler' && req.method === 'POST') {
+      await registre(env).annulerRendezVous({ id: id! });
+      return redirection(`/boite/rendez-vous?m=${encodeURIComponent('Rendez-vous annulé. Prévenez le client depuis sa conversation.')}`);
+    }
+    if (action === 'ics' && req.method === 'GET') {
+      const a = (await registre(env).agenda()) as { dispo: Disponibilites; rdv: RendezVous[] };
+      const r = a.rdv.find((x) => x.id === id);
+      if (!r) return new Response('Rendez-vous introuvable', { status: 404 });
+      return new Response(fichierIcs(r, a.dispo.forme), {
+        headers: { 'Content-Type': 'text/calendar; charset=utf-8', 'Content-Disposition': 'attachment; filename="rendez-vous.ics"' },
+      });
+    }
+  }
   if (url.pathname === '/boite/offres' && req.method === 'GET') {
     return pageOffres((await registre(env).lireCatalogue()) as Catalogue, url.searchParams.get('m') ?? '');
   }

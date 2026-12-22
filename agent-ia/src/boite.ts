@@ -10,6 +10,7 @@
  * ensuite un cookie (HttpOnly, Secure, SameSite=Strict) valable 30 jours.
  */
 import { aDesTarifs, type Catalogue } from './catalogue.ts';
+import { JOURS, type Disponibilites, type RendezVous } from './rendezvous.ts';
 import { SERVICES_OFFRE, strategieClient } from './strategie.ts';
 import { lienWhatsApp, messageApproche, SECTEURS, SOURCES, STATUTS, telephoneLisible, typeLigne, whatsappPossible, type Cible, type Secteur } from './prospection.ts';
 import type { Canal, EtatConversation, ResumeConversation, Tour } from './types.ts';
@@ -241,8 +242,8 @@ body{padding-bottom:calc(76px + env(safe-area-inset-bottom))}
 .vide strong{display:block;color:var(--encre);font-weight:600;margin-bottom:4px}
 .cache{display:none!important}
 .navigation{position:fixed;left:0;right:0;bottom:0;z-index:6;background:#fff;border-top:1px solid #EEF0F1;padding:8px 0 calc(8px + env(safe-area-inset-bottom));display:flex;justify-content:space-around}
-.navigation a,.navigation button{background:none;border:0;display:flex;flex-direction:column;align-items:center;gap:4px;color:#54656F;font:500 10.5px Inter,system-ui,sans-serif;cursor:pointer;min-width:58px}
-.navigation .pilule{width:50px;height:30px;border-radius:15px;display:grid;place-items:center}
+.navigation a,.navigation button{background:none;border:0;display:flex;flex-direction:column;align-items:center;gap:4px;color:#54656F;font:500 10px Inter,system-ui,sans-serif;cursor:pointer;min-width:52px}
+.navigation .pilule{width:46px;height:30px;border-radius:15px;display:grid;place-items:center}
 .navigation svg{width:22px;height:22px}
 .navigation .actif{color:var(--petrole)}.navigation .actif .pilule{background:#D9ECEC}
 .navigation form{margin:0}
@@ -269,6 +270,7 @@ function avatarCouleur(r: { nomProfil?: string; idClient: string }, taille = 50)
 }
 
 const NAV_ICONES = {
+  agenda: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4.5" width="18" height="16" rx="2"/><path d="M16 2.5v4M8 2.5v4M3 10h18"/></svg>',
   offres: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.6 13.4l-7.2 7.2a2 2 0 0 1-2.8 0L2 12V2h10l8.6 8.6a2 2 0 0 1 0 2.8z"/><circle cx="7" cy="7" r="1.5"/></svg>',
   prospection: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.2" fill="currentColor"/></svg>',
   discussions: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg>',
@@ -277,7 +279,7 @@ const NAV_ICONES = {
 };
 
 /** Barre du bas, commune aux pages de la boîte. */
-function navigation(actif: 'discussions' | 'prospection' | 'prospects' | 'offres'): string {
+function navigation(actif: 'discussions' | 'prospection' | 'prospects' | 'offres' | 'agenda'): string {
   const lien = (cle: typeof actif, href: string, libelle: string) =>
     `<a class="${actif === cle ? 'actif' : ''}" href="${href}"><span class="pilule">${NAV_ICONES[cle]}</span>${libelle}</a>`;
   return `<nav class="navigation">
@@ -285,6 +287,7 @@ function navigation(actif: 'discussions' | 'prospection' | 'prospects' | 'offres
   ${lien('prospection', '/boite/prospection', 'Prospection')}
   ${lien('prospects', '/boite/prospects', 'Prospects')}
   ${lien('offres', '/boite/offres', 'Offres')}
+  ${lien('agenda', '/boite/rendez-vous', 'Agenda')}
   <form method="post" action="/boite/deconnexion"><button type="submit"><span class="pilule">${NAV_ICONES.quitter}</span>Quitter</button></form>
 </nav>`;
 }
@@ -909,6 +912,92 @@ export function pageOffres(c: Catalogue, message = ''): Response {
 ${navigation('offres')}
 ${toast(message)}`;
   return page('Offres et tarifs · BIDOSS Boîte', STYLE_LISTE + STYLE_OFFRES, corps, 'if(history.replaceState&&location.search)history.replaceState(null,"",location.pathname);');
+}
+
+// ---------------------------------------------------------------------------
+// Agenda : rendez-vous pris par l'agent et disponibilités
+// ---------------------------------------------------------------------------
+
+const STYLE_AGENDA = `
+.agenda{max-width:640px;margin:0 auto;padding:4px 16px 24px}
+.agenda h2{font:600 15.5px Inter,system-ui,sans-serif;margin:18px 0 8px}
+.rdv{background:#fff;border:1px solid var(--filet);border-radius:14px;padding:12px 14px;margin-bottom:10px;display:flex;gap:12px;align-items:flex-start}
+.rdv .quand{min-width:58px;text-align:center;background:#E1F1EC;color:#1F6B4B;border-radius:10px;padding:6px 4px;font:600 12px Inter,system-ui,sans-serif;line-height:1.3}
+.rdv .quand b{display:block;font-size:17px}
+.rdv .corps{flex:1;min-width:0}
+.rdv .qui{font-weight:600;font-size:15px}
+.rdv .objet{font-size:13.5px;color:var(--gris);margin-top:2px}
+.rdv .actions{display:flex;flex-wrap:wrap;gap:6px 16px;margin-top:8px;font-size:13px}
+.rdv .actions>*{white-space:nowrap}
+.rdv .actions a,.rdv .actions button{color:var(--petrole);font-weight:600;background:none;border:0;padding:0;cursor:pointer;font-size:13px}
+.rdv .actions button{color:#B3261E}
+.vide-agenda{background:#fff;border:1px dashed #CFD5D8;border-radius:14px;padding:16px;font-size:13.5px;color:var(--gris)}
+.jour{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr) minmax(0,1fr);gap:8px;align-items:center;margin-bottom:8px;font-size:14px}
+.jour input[type=time]{box-sizing:border-box;min-width:0;padding:7px 6px;border-radius:9px;border:1px solid #DADDDF;font:14px Inter,system-ui,sans-serif;width:100%}
+.reglages{background:#fff;border:1px solid var(--filet);border-radius:14px;padding:14px}
+.reglages label.ligne{display:flex;align-items:center;gap:8px;font-size:14px;margin:6px 0}
+.reglages .trois{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px}
+.reglages .trois label{font-size:12.5px;color:var(--gris)}
+.reglages input[type=number],.reglages input[type=text]{box-sizing:border-box;width:100%;padding:8px 10px;border-radius:9px;border:1px solid #DADDDF;font:15px Inter,system-ui,sans-serif;margin-top:3px}
+`;
+
+export function pageRendezVous(d: Disponibilites, rdv: RendezVous[], maintenant: number, message = ''): Response {
+  const v = (x: string) => echapper(x);
+  const local = (t: number) => new Date(t + 3600_000);
+  const JOURS_COURTS = ['dim.', 'lun.', 'mar.', 'mer.', 'jeu.', 'ven.', 'sam.'];
+  const MOIS_COURTS = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
+  const cartes = rdv
+    .map((r) => {
+      const l = local(r.debut);
+      const heure = `${String(l.getUTCHours()).padStart(2, '0')}:${String(l.getUTCMinutes()).padStart(2, '0')}`;
+      const passe = r.fin < maintenant;
+      const tel = r.telephone.replace(/[^0-9]/g, '');
+      return `<article class="rdv"${passe ? ' style="opacity:.55"' : ''}>
+  <div class="quand">${JOURS_COURTS[l.getUTCDay()]}<b>${l.getUTCDate()}</b>${MOIS_COURTS[l.getUTCMonth()]}<br>${heure}</div>
+  <div class="corps">
+    <div class="qui">${v(r.nom || 'Client')}${r.entreprise ? ` · ${v(r.entreprise)}` : ''}</div>
+    <div class="objet">${v(r.objet || 'Objet non précisé')}</div>
+    <div class="objet">${v(r.telephone || '')} · ${r.canal === 'whatsapp' ? 'WhatsApp' : 'Messenger'}</div>
+    <div class="actions">
+      ${tel ? `<a href="tel:+${tel}">Appeler</a>` : ''}
+      <a href="/boite/c/${r.canal}/${encodeURIComponent(r.idClient)}">Conversation</a>
+      <a href="/boite/rendez-vous/${r.id}/ics">Calendrier</a>
+      ${passe ? '' : `<form method="post" action="/boite/rendez-vous/${r.id}/annuler" style="display:inline"><button type="submit">Annuler</button></form>`}
+    </div>
+  </div>
+</article>`;
+    })
+    .join('\n');
+  const jours = [1, 2, 3, 4, 5, 6, 0]
+    .map((i) => {
+      const p = d.jours[i];
+      return `<div class="jour"><label class="ligne" style="margin:0"><input type="checkbox" name="j${i}:ouvert" value="oui"${p ? ' checked' : ''}> ${JOURS[i]![0]!.toUpperCase() + JOURS[i]!.slice(1)}</label>
+  <input type="time" name="j${i}:debut" value="${v(p?.debut ?? '09:00')}" aria-label="Début ${JOURS[i]}">
+  <input type="time" name="j${i}:fin" value="${v(p?.fin ?? '17:00')}" aria-label="Fin ${JOURS[i]}"></div>`;
+    })
+    .join('\n');
+  const corps = `
+<header class="entete"><span class="logo">${LOGO_SVG}</span><h1>Agenda</h1><p>${rdv.filter((r) => r.fin >= maintenant).length} à venir</p></header>
+<div class="agenda">
+  <h2>Rendez-vous pris par l’agent</h2>
+  ${cartes || '<div class="vide-agenda">Aucun rendez-vous à venir. Quand un client choisit un créneau, il apparaît ici et vous recevez une alerte sur WhatsApp.</div>'}
+  <h2>Vos disponibilités</h2>
+  <form class="reglages" method="post" action="/boite/rendez-vous">
+    <label class="ligne"><input type="checkbox" name="actif" value="oui"${d.actif ? ' checked' : ''}> L’agent propose des rendez-vous aux clients</label>
+    <p class="aide-champ" style="margin:4px 0 12px">L’agent ne propose que ces horaires (heure du Bénin), sans jamais placer deux clients sur le même créneau.</p>
+    ${jours}
+    <div class="trois">
+      <label>Durée (min)<input type="number" name="duree" min="15" max="180" step="15" value="${d.dureeMin}"></label>
+      <label>Délai minimal (h)<input type="number" name="delai" min="0" max="72" value="${d.delaiMinHeures}"></label>
+      <label>Jusqu’à (jours)<input type="number" name="horizon" min="1" max="30" value="${d.horizonJours}"></label>
+    </div>
+    <label style="display:block;font-size:12.5px;color:var(--gris);margin-top:10px">Forme du rendez-vous (dite au client)<input type="text" name="forme" maxlength="160" value="${v(d.forme)}"></label>
+    <button class="enregistrer" type="submit" style="margin-top:14px">Enregistrer</button>
+  </form>
+</div>
+${navigation('agenda')}
+${toast(message)}`;
+  return page('Agenda · BIDOSS Boîte', STYLE_LISTE + STYLE_OFFRES + STYLE_AGENDA, corps, 'if(history.replaceState&&location.search)history.replaceState(null,"",location.pathname);');
 }
 
 export { lienWhatsApp };

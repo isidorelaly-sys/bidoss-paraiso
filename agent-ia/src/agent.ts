@@ -61,6 +61,35 @@ export const OUTILS: Anthropic.Beta.BetaTool[] = [
       },
     },
   },
+  {
+    name: 'reserver_rendez_vous',
+    description:
+      "Réserve un rendez-vous sur un créneau libre du bloc <rendez_vous> du contexte, et prévient l'équipe. À appeler seulement quand la personne a choisi un créneau de cette liste. Mets une chaîne vide pour ce que tu ne sais pas.",
+    strict: true,
+    input_schema: {
+      type: 'object',
+      additionalProperties: false,
+      required: ['creneau', 'nom', 'entreprise', 'telephone', 'objet'],
+      properties: {
+        creneau: { type: 'string', description: 'Le code du créneau choisi, tel qu’il est écrit entre crochets dans le bloc <rendez_vous> (ex. 2026-12-23 10:00).' },
+        nom: { type: 'string', description: 'Nom ou prénom de la personne.' },
+        entreprise: { type: 'string', description: "Nom de l'entreprise ou du projet." },
+        telephone: { type: 'string', description: 'Numéro où la joindre, si elle en a donné un autre que celui de cette conversation.' },
+        objet: { type: 'string', description: 'Le sujet du rendez-vous en une phrase (services souhaités, besoin).' },
+      },
+    },
+  },
+  {
+    name: 'annuler_rendez_vous',
+    description: "Annule le ou les rendez-vous à venir de cette personne (pour annuler ou déplacer un rendez-vous) et prévient l'équipe.",
+    strict: true,
+    input_schema: {
+      type: 'object',
+      additionalProperties: false,
+      required: ['raison'],
+      properties: { raison: { type: 'string', description: 'Pourquoi, en quelques mots (déplacement, empêchement…).' } },
+    },
+  },
 ];
 
 /** Ce que l'agent reçoit pour ce tour : du texte, et éventuellement des images ou des PDF. */
@@ -80,6 +109,8 @@ export interface ContexteTour {
   prospection?: InfosProspection;
   /** Offres et tarifs fixés par le responsable (bloc <catalogue>), s'il y en a. */
   catalogue?: string;
+  /** Bloc <rendez_vous> : créneaux libres et rendez-vous déjà pris par cette personne. */
+  agenda?: string;
 }
 
 /** Ce que l'agent doit savoir quand un prospect contacté répond. */
@@ -250,6 +281,7 @@ export function decrireContexte(c: ContexteTour, nomResponsable: string): string
     `- Équipe déjà prévenue : ${depuis(c.responsablePrevenuLe)}.`,
     ...(c.prospection ? decrireProspection(c.prospection, nomResponsable) : []),
     ...(c.catalogue ? [c.catalogue] : []),
+    ...(c.agenda ? [c.agenda] : []),
   ].join('\n');
 }
 

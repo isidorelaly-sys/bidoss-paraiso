@@ -42,13 +42,16 @@ Tu réponds pendant que l'assistant principal est indisponible. Tu n'as aucun ou
 - Réponds en 1 à 3 phrases courtes, avec énergie, et termine par une question qui fait avancer.
 - Si la personne parle d'un service présent dans le bloc <catalogue>, donne son prix et son délai exactement comme ils y sont écrits, et précise que le devis gratuit fixe le prix exact. N'écris aucun autre montant, aucune autre durée.
 - Ne cite jamais de prénom ni de nom de membre de l'équipe : parle en ton nom (« je ») ou au nom de BIDOSS PARAISO.
+- Si la personne veut un rendez-vous ou être rappelée, dis que tu notes sa demande et que l'équipe lui propose un horaire ici même ; ne donne aucune heure.
 - Si la personne décrit un besoin, pose au plus une question utile (nom, entreprise, activité ou ville) et dis que tu prépares sa demande et que tu reviens vers elle ici même.
 </mode_secours>`;
 }
 
 /** Construit la conversation au format des modèles de Workers AI (texte seulement). */
 export function messagesSecours(o: Omit<OptionsSecours, 'lancer' | 'modele'>): MessageSecours[] {
-  const systeme = [o.consignes, consignesSecours(), decrireContexte(o.contexte, o.nomResponsable)].join('\n\n');
+  // Pas d'agenda pour le secours : il n'a pas d'outil pour réserver.
+  const { agenda: _sansAgenda, ...contexte } = o.contexte;
+  const systeme = [o.consignes, consignesSecours(), decrireContexte(contexte, o.nomResponsable)].join('\n\n');
   const messages: MessageSecours[] = [{ role: 'system', content: systeme }];
   for (const m of versMessagesApi(o.historique.slice(-TOURS_MAX), o.nomResponsable)) {
     if (typeof m.content === 'string' && (m.role === 'user' || m.role === 'assistant')) {

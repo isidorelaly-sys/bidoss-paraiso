@@ -11,6 +11,7 @@
  */
 import { adapterFormat, faireRepondre, type AppelClaude, type ContexteTour, type EntreeTour, type InfosProspection } from './agent.ts';
 import { envoyerTexte, enBase64, telechargerPiece, type AccesMeta, type Fichier } from './meta.ts';
+import { codeCreneau, dateLisible, lireCodeCreneau, type RendezVous } from './rendezvous.ts';
 import type { DemandeSecours } from './secours.ts';
 import type { Canal, EchoHumain, EtatConversation, MessageEntrant, Prospect, ResumeConversation, Tour } from './types.ts';
 
@@ -54,6 +55,15 @@ export interface Dependances {
    * La cible passe en « A répondu » ; `nouvelle` vaut vrai la première fois.
    */
   reponseProspection?(idClient: string): Promise<{ infos: InfosProspection; nouvelle: boolean } | null>;
+  /** Prise de rendez-vous (facultatif). */
+  agenda?: {
+    /** Bloc <rendez_vous> pour ce client, ou null si la prise de rendez-vous est coupée. */
+    bloc(canal: Canal, idClient: string): Promise<string | null>;
+    reserver(r: Omit<RendezVous, 'id' | 'fin' | 'creeLe'>): Promise<{ ok: true; rdv: RendezVous } | { ok: false; libres: number[] }>;
+    annuler(canal: Canal, idClient: string): Promise<RendezVous[]>;
+    /** Adresse de la page Rendez-vous de la boîte, pour l'alerte. */
+    lienAgenda: string;
+  };
   /** Offres et tarifs à donner à l'agent (bloc <catalogue>), ou null s'il n'y en a pas. */
   catalogue?(): Promise<string | null>;
   /**
@@ -253,11 +263,18 @@ export class Traitement {
     }
 
     const catalogue = this.d.catalogue ? await this.d.catalogue().catch(() => null) : null;
+    const agenda = this.d.agenda
+      ? await this.d.agenda.bloc(canal, idClient).catch((e) => {
+          console.warn('Agenda illisible :', e);
+          return null;
+        })
+      : null;
 
     const contexte: ContexteTour = {
       canal,
       ...(prospection ? { prospection } : {}),
       ...(catalogue ? { catalogue } : {}),
+      ...(agenda ? { agenda } : {}),
       ...(etat.nomProfil ? { nomProfil: etat.nomProfil } : {}),
       maintenant: new Date(this.d.maintenant()),
       ...(etat.prospectLe ? { prospectLe: etat.prospectLe } : {}),
@@ -459,6 +476,47 @@ export class Traitement {
       );
       await this.modifier(canal, idClient, (e) => (e.responsablePrevenuLe = maintenant));
       return 'L’équipe est prévenue. Dis au client que tu t’en occupes et que tu reviens vers lui ici même, sans citer de nom.';
+    }
+
+    if (nom === 'reserver_rendez_vous') {
+      if (!this.d.agenda) return 'La prise de rendez-vous n’est pas disponible : appelle prevenir_responsable (raison rendez_vous).';
+      const debut = lireCodeCreneau(texte(donnees.creneau));
+      if (debut === null) return 'Code de créneau illisible : reprends exactement un code entre crochets du bloc <rendez_vous>.';
+      const r = await this.d.agenda.reserver({
+        debut,
+        canal,
+        idClient,
+        nom: texte(donnees.nom) || etat.nomProfil || '',
+        entreprise: texte(donnees.entreprise),
+        telephone: texte(donnees.telephone) || (canal === 'whatsapp' ? `+${idClient}` : ''),
+        objet: texte(donnees.objet),
+      });
+      if (!r.ok) {
+        const libres = r.libres.map((t) => `- ${dateLisible(t)} [${codeCreneau(t)}]`).join('\n');
+        return `Ce créneau n’est pas (ou plus) libre. ${libres ? `Créneaux libres :\n${libres}\nPropose-en deux ou trois.` : 'Plus aucun créneau libre : appelle prevenir_responsable (raison rendez_vous).'}`;
+      }
+      const duree = Math.round((r.rdv.fin - r.rdv.debut) / 60_000);
+      await this.d.alerter(
+        [
+          `Nouveau rendez-vous : ${dateLisible(r.rdv.debut)} (${duree} min)`,
+          `Client : ${r.rdv.nom || nomAffiche(etat)}${r.rdv.entreprise ? ` · ${r.rdv.entreprise}` : ''}`,
+          `Objet : ${r.rdv.objet || 'non précisé'}`,
+          `Téléphone : ${r.rdv.telephone || 'non donné'}`,
+          `Agenda : ${this.d.agenda.lienAgenda}`,
+          lienClient(canal, idClient),
+        ].join('\n'),
+      );
+      return `Rendez-vous réservé : ${dateLisible(r.rdv.debut)} (heure du Bénin), ${duree} minutes. Confirme-le au client en une ou deux phrases, en reprenant le jour et l'heure, et dis qu'un conseiller de l'équipe le contactera ${r.rdv.telephone ? `au ${r.rdv.telephone}` : 'ici'} à cette heure-là. Ne cite aucun nom.`;
+    }
+
+    if (nom === 'annuler_rendez_vous') {
+      if (!this.d.agenda) return 'La prise de rendez-vous n’est pas disponible : appelle prevenir_responsable (raison rendez_vous).';
+      const annules = await this.d.agenda.annuler(canal, idClient);
+      if (!annules.length) return 'Cette personne n’a aucun rendez-vous à venir.';
+      await this.d.alerter(
+        [`Rendez-vous annulé (${texte(donnees.raison) || 'sans raison'}) :`, ...annules.map((r) => `- ${dateLisible(r.debut)} · ${r.nom || nomAffiche(etat)}`), lienClient(canal, idClient)].join('\n'),
+      );
+      return `Annulé : ${annules.map((r) => dateLisible(r.debut)).join(', ')}. Si la personne veut un autre moment, propose des créneaux du bloc <rendez_vous> puis réserve.`;
     }
 
     throw new Error(`Outil inconnu : ${nom}`);
