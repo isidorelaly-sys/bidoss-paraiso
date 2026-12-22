@@ -108,14 +108,17 @@ export class ConversationClient extends DurableObject<Env> {
     return this.traitement().lireEtat();
   }
   override async alarm() {
-    await this.traitement().reveil();
-    // Plus rien en attente : prochain réveil le jour où la conversation aura 3 ans sans activité.
+    const t = this.traitement();
+    await t.reveil();
+    await t.relancer();
+    // Plus rien en attente : prochain réveil à la relance prévue, sinon le jour où la conversation aura 3 ans sans activité.
     if (await this.ctx.storage.get('attente')) return;
     const etat = await this.ctx.storage.get<EtatConversation>('etat');
     if (!etat) return;
     const limite = etat.majLe + CONSERVATION_MS;
     if (Date.now() < limite) {
-      await this.ctx.storage.setAlarm(limite);
+      const relance = await t.relancePrevue();
+      await this.ctx.storage.setAlarm(relance && relance < limite ? relance : limite);
       return;
     }
     await registre(this.env).oublier(etat.canal, etat.idClient);
@@ -254,6 +257,7 @@ function dependances(env: Env, ctx: DurableObjectState): Dependances {
     nomResponsable: r.nomResponsable,
     pauseHeures: r.pauseHeures,
     delaiRegroupementMs: r.delaiRegroupementMs,
+    relanceApresMs: r.relanceHeures * 3600_000,
     actif: r.actif,
     numeroResponsable: r.numeroAlerte,
     alerter: async (texte) => {

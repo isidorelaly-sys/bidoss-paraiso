@@ -58,6 +58,8 @@ MODELE_SECOURS = "@cf/mistralai/mistral-small-3.1-24b-instruct"
 GRAPH_VERSION = "v24.0"
 # Durée de la pause de l'agent quand un humain reprend une conversation
 PAUSE_HEURES = "12"
+# Relance automatique d'un client qui ne répond plus (une seule, 8 h - 20 h, dans les 24 h). "0" pour la couper.
+RELANCE_HEURES = "3"
 # Attente avant de répondre, pour regrouper les messages envoyés d'affilée
 DELAI_REGROUPEMENT_MS = "2500"
 # Mettre "non" pour couper l'agent (les messages vous sont alors transférés)
