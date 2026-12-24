@@ -1,13 +1,43 @@
 ---
 import Base from '../layouts/Base.astro';
+import Entete from '../components/sections/Entete.astro';
+import Enseigne from '../components/ui/Enseigne.astro';
+import Bouton from '../components/ui/Bouton.astro';
 ---
 
 <Base titre="Page introuvable | BIDOSS PARAISO" description="Cette page n'existe pas." indexer={false}>
-  <main id="contenu" class="fond-ivoire py-24">
-    <div class="conteneur max-w-2xl space-y-6 text-center">
-      <h1 class="titre-2 text-petrole">Page introuvable</h1>
-      <p>Cette adresse n'existe pas ou a changé.</p>
-      <a href="/" class="lien-souligne font-semibold">Retour à l'accueil</a>
-    </div>
+  <Entete accueil={false} />
+  <main id="contenu" class="perdu fond-petrole fond-sombre">
+    <Enseigne nom="Page introuvable" metier="Erreur 404" class="perdu__enseigne" />
+    <h1 class="sr-only">Page introuvable</h1>
+    <p>Cette adresse n’existe pas ou a changé.</p>
+    <Bouton href="/">Retour à l’accueil</Bouton>
   </main>
 </Base>
+
+<script>
+  import { ajusterLettres, animerEnseigne } from '../scripts/enseigne';
+  const e = document.querySelector<HTMLElement>('[data-enseigne]');
+  if (e) {
+    ajusterLettres(e);
+    animerEnseigne(e);
+  }
+</script>
+
+<style>
+  .perdu {
+    min-height: calc(100svh - var(--entete));
+    padding-inline: var(--gouttiere);
+    text-align: center;
+    overflow: clip;
+  }
+  .perdu > :global(.perdu__enseigne) {
+    max-width: 38rem;
+    height: min(34rem, 66svh);
+    margin-inline: auto;
+  }
+  .perdu p {
+    margin: 2.5rem 0 1.25rem;
+    font-size: 1.125rem;
+  }
+</style>

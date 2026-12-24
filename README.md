@@ -1,12 +1,14 @@
 # BIDOSS PARAISO — site vitrine
 
-« Votre paradis digital ». Site d'une page qui présente l'offre de présence en ligne
-(logo, site web, fiche Google, réseaux sociaux) et amène chaque visiteur sur WhatsApp.
+« Votre paradis digital ». Le visiteur écrit le nom de son entreprise, le voit sur une enseigne,
+une fiche Google, un site et une publication, coche ce qu'il lui faut, et envoie sa demande
+déjà rédigée sur WhatsApp.
 
 - **Astro** (site 100 % statique) + TypeScript strict
 - **Tailwind CSS** branché sur les couleurs de la charte
-- **GSAP + ScrollTrigger** et **Lenis**, chargés après l'affichage, seulement côté navigateur
-- Aucun framework d'interface, aucun WebGL
+- Aucune bibliothèque côté visiteur : environ 3 Ko de JavaScript maison (`src/scripts/`)
+
+La direction visuelle (« L'Enseigne ») et ses règles sont dans [`DESIGN.md`](DESIGN.md).
 
 ## Installer et lancer
 
@@ -33,6 +35,11 @@ node outils/parcours.mjs --reduit                                              #
 | Je veux changer… | Fichier |
 |---|---|
 | Un texte de la page d'accueil, le numéro, le lien WhatsApp | `src/content/textes.ts` |
+| Un **prix**, un délai, ce qui est inclus | `src/content/textes.ts` → `offres` **et** la boîte de l'agent IA, onglet Offres (sinon le site et l'agent annoncent deux prix différents) |
+| Retirer « Tarifs de la période des fêtes » | `src/content/textes.ts` → `saison` : mettre `''` |
+| Les activités proposées (Restaurant, Couture…) et leurs exemples | `src/content/textes.ts` → `metiers` |
+| Une réalisation | `src/content/textes.ts` → `realisations.clients` (image dans `assets/realisations/`, vidéo dans `public/videos/`) |
+| L'image de partage WhatsApp / Facebook | `npm run preview`, puis `node outils/og-image.mjs` |
 | Les mentions légales | `src/pages/mentions-legales.astro` |
 | L'image « avant » ou « après » | `assets/avant-apres/avant.png` et `apres.png` (même nom, le site s'adapte) |
 | Le titre Google, la description | `src/content/textes.ts` → `seo` |
@@ -72,18 +79,18 @@ assets/logo/            logos officiels (SVG du kit, jamais modifiés)
 assets/avant-apres/     images du curseur avant / après
 public/                 polices woff2, favicon, icônes, manifest, image de partage
 src/content/textes.ts   tous les textes
-src/components/ui/      Logo, Bouton, Icone, Pastille, Hexagone
+src/components/ui/      Enseigne, Logo, Bouton, Icone
 src/components/sections/ une section = un fichier
-src/scripts/main.ts     JS essentiel (intro, en-tête, curseur avant/après…)
-src/scripts/reseau.ts   fond « réseau vivant » (canvas 2D)
-src/scripts/animations.ts mouvement au scroll (GSAP), chargé ensuite
-outils/                 contrastes, captures, parcours
-docs/                   rapport final et captures
+src/scripts/main.ts     essai du nom, message WhatsApp, barre mobile, menu, avant/après, vidéos
+src/scripts/enseigne.ts balancement de l'enseigne et taille des lettres
+outils/                 contrastes, captures, parcours, image de partage
+docs/                   rapports et captures
 ```
 
 ## Mouvement et accessibilité
-- L'intro du hero est en CSS : elle démarre à la première image, sans attendre le JS,
-  et se passe au clic, au scroll ou au clavier.
-- Si le téléphone demande moins d'animations, tout s'affiche tout de suite (fondus de 150 ms),
-  le réseau reste fixe et Lenis est désactivé.
+- L'enseigne est une boîte 3D en CSS. Elle bouge avec la brise, le défilement, la frappe et le doigt,
+  et s'arrête hors écran ou onglet caché.
+- Si le téléphone demande moins d'animations, l'enseigne reste immobile et tout est visible tout de suite.
 - Sans JavaScript, toute la page reste lisible et les liens WhatsApp fonctionnent.
+- Le nom, l'activité et les cases cochées restent dans la page : rien n'est enregistré, et rien n'est
+  envoyé tant que le visiteur n'envoie pas lui-même son message dans WhatsApp.

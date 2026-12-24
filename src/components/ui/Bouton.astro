@@ -3,10 +3,12 @@ import Icone, { type NomIcone } from './Icone.astro';
 
 interface Props {
   href: string;
-  variante?: 'principal' | 'secondaire-clair' | 'secondaire-fonce';
+  variante?: 'principal' | 'nuit' | 'secondaire-clair';
   taille?: 'normal' | 'grand';
   icone?: NomIcone;
   externe?: boolean;
+  /** Lien WhatsApp dont le message suit les choix du visiteur (src/scripts/main.ts). */
+  wa?: boolean;
   class?: string;
 }
 const {
@@ -15,6 +17,7 @@ const {
   taille = 'normal',
   icone,
   externe = false,
+  wa = false,
   class: classe = '',
 } = Astro.props;
 ---
@@ -22,7 +25,7 @@ const {
 <a
   href={href}
   class:list={['bouton', `bouton--${variante}`, `bouton--${taille}`, classe]}
-  data-magnetique
+  data-wa={wa ? '' : undefined}
   {...externe ? { target: '_blank', rel: 'noopener' } : {}}
 >
   <span class="bouton__contenu">
@@ -42,7 +45,6 @@ const {
     border-radius: var(--rayon);
     font: 600 0.9375rem/1.2 var(--font-texte);
     text-decoration: none;
-    box-shadow: none;
     transition:
       background-color 0.3s var(--ease-out-power3),
       color 0.3s var(--ease-out-power3);
@@ -60,38 +62,8 @@ const {
     pointer-events: none;
   }
   .bouton--principal {
-    position: relative;
-    overflow: hidden;
-    isolation: isolate;
     background: var(--or);
     color: var(--nuit);
-  }
-  /* Reflet de lumière qui traverse le bouton : au survol, et une fois toutes les 6 s */
-  .bouton--principal::after {
-    content: '';
-    position: absolute;
-    inset: -20% auto -20% 0;
-    width: 40%;
-    z-index: -1;
-    background: linear-gradient(100deg, transparent, color-mix(in srgb, var(--ivoire) 65%, transparent), transparent);
-    translate: -150% 0;
-    pointer-events: none;
-  }
-  @media (prefers-reduced-motion: no-preference) {
-    .bouton--principal::after {
-      animation: reflet 6s 3s var(--ease-out-power3) infinite;
-    }
-    .bouton--principal:hover::after {
-      animation: reflet-survol 0.9s var(--ease-out-power3);
-    }
-  }
-  @keyframes reflet {
-    0%, 82% { translate: -150% 0; }
-    100% { translate: 350% 0; }
-  }
-  @keyframes reflet-survol {
-    from { translate: -150% 0; }
-    to { translate: 350% 0; }
   }
   .bouton--principal:hover {
     background: var(--or-pale);
@@ -104,12 +76,15 @@ const {
     background: var(--petrole);
     color: var(--ivoire);
   }
-  .bouton--secondaire-fonce {
+  /* Sur fond or */
+  .bouton--nuit {
+    background: var(--nuit);
     color: var(--ivoire);
-    border: 2px solid var(--or);
   }
-  .bouton--secondaire-fonce:hover {
-    background: var(--or);
-    color: var(--nuit);
+  .bouton--nuit:hover {
+    background: var(--petrole);
+  }
+  .bouton:active {
+    translate: 0 2px;
   }
 </style>

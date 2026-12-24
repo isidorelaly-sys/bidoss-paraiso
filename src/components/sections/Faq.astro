@@ -4,12 +4,9 @@ import Bouton from '../ui/Bouton.astro';
 import { contact, faq } from '../../content/textes';
 ---
 
-<section id="faq" class="faq fond-ivoire" aria-labelledby="faq-titre">
+<section id="faq" class="faq fond-ivoire bande" aria-labelledby="faq-titre">
   <div class="conteneur faq__grille">
-    <div data-revele>
-      <p class="surtitre text-petrole">{faq.surtitre}</p>
-      <h2 id="faq-titre" class="titre-2 text-petrole mt-3">{faq.titre}</h2>
-    </div>
+    <h2 id="faq-titre" class="titre-2 text-petrole">{faq.titre}</h2>
     <div class="questions">
       {faq.questions.map((q) => (
         <details class="question" name="faq">
@@ -29,17 +26,14 @@ import { contact, faq } from '../../content/textes';
 </section>
 
 <style>
-  .faq {
-    padding: clamp(5rem, 12vw, 9rem) 0;
-  }
   .faq__grille {
     display: grid;
     gap: 2.5rem;
   }
   @media (min-width: 960px) {
     .faq__grille {
-      grid-template-columns: 0.8fr 1.2fr;
-      gap: 5rem;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1.72fr);
+      gap: 3rem;
     }
   }
   .faq__autre {
@@ -61,7 +55,7 @@ import { contact, faq } from '../../content/textes';
     min-height: 64px;
     padding: 1rem 0;
     cursor: pointer;
-    font: 600 1.125rem/1.35 var(--font-titre);
+    font: 600 clamp(1.125rem, 1.7vw, 1.375rem)/1.3 var(--font-titre);
     color: var(--petrole);
   }
   .question summary::-webkit-details-marker {

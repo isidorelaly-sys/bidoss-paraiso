@@ -16,15 +16,19 @@
 
   --rayon: 8px;
   --trait: 2px;
-  --motif-opacite: 0.12;
 
-  /* Mouvement : valeurs reprises dans src/scripts/motion.ts */
+  /* Or à l'ombre : tranche de l'enseigne uniquement */
+  --or-tranche: color-mix(in srgb, var(--or) 62%, var(--nuit));
+
+  /* Mouvement */
   --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
   --ease-out-power3: cubic-bezier(0.215, 0.61, 0.355, 1);
   --ease-inout-power2: cubic-bezier(0.455, 0.03, 0.515, 0.955);
 
-  --gouttiere: clamp(1rem, 4vw, 2.5rem);
-  --largeur: 72rem;
+  --gouttiere: clamp(1rem, 4vw, 3rem);
+  --largeur: 80rem;
+  --bande: clamp(4rem, 9vw, 8rem);
+  --entete: 64px;
 }
 
 @theme inline {
@@ -77,7 +81,8 @@
   html {
     -webkit-text-size-adjust: 100%;
     text-size-adjust: 100%;
-    scroll-padding-top: 5rem;
+    scroll-padding-top: var(--entete);
+    scroll-behavior: smooth;
     background: var(--nuit);
   }
   body {
@@ -118,9 +123,7 @@
 
 @layer components {
   .conteneur {
-    /* Le contenu passe au-dessus de la scène 3D (fixe, en z-index 0) */
     position: relative;
-    z-index: 1;
     width: 100%;
     max-width: var(--largeur);
     margin-inline: auto;
@@ -145,35 +148,25 @@
 
   /* Titres : or autorisé uniquement sur bleu et à 24 px et plus */
   .titre-1 {
-    font-size: clamp(2.25rem, 7vw, 4.5rem);
+    font-size: clamp(2.25rem, 6.2vw, 5.5rem);
+    line-height: 1.02;
+    letter-spacing: -0.03em;
   }
   .titre-2 {
-    font-size: clamp(1.75rem, 4.5vw, 3rem);
+    font-size: clamp(2rem, 4.8vw, 3.75rem);
+    line-height: 1.05;
+    letter-spacing: -0.025em;
+    max-width: 18ch;
   }
-  .titre-3 {
-    font-size: 1.125rem;
+  .chapeau {
+    margin-top: 1.25rem;
+    max-width: 46ch;
+    font-size: clamp(1.0625rem, 1.4vw, 1.25rem);
   }
-  .surtitre {
-    font-family: var(--font-texte);
-    font-weight: 600;
-    font-size: 0.8125rem;
-    letter-spacing: 0.14em;
-    text-transform: uppercase;
+  .bande {
+    padding-block: var(--bande);
   }
 
-  /* Motif d'hexagones fins dorés (10–15 %) — image SVG légère en CSS */
-  .motif-hex {
-    position: relative;
-  }
-  .motif-hex::before {
-    content: "";
-    position: absolute;
-    inset: 0;
-    pointer-events: none;
-    opacity: var(--motif-opacite);
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='56' height='97' viewBox='0 0 56 97'%3E%3Cpath d='M28 0 56 16.17V48.5L28 64.67 0 48.5V16.17ZM28 64.67V97' fill='none' stroke='%23D9B24A' stroke-width='1'/%3E%3C/svg%3E");
-    background-size: 56px 97px;
-  }
 
   /* Soulignement animé */
   .lien-souligne {
@@ -189,14 +182,6 @@
     background-size: 100% 2px;
   }
 
-  .sr-only-focusable:not(:focus) {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-    white-space: nowrap;
-  }
 }
 
 /* Mouvement réduit : tout visible, fondus courts seulement */
@@ -211,62 +196,10 @@
   }
 }
 
-/* Curseur personnalisé (desktop, pointeur fin uniquement — activé par le JS) */
-.curseur {
-  display: none;
-}
-html.curseur-actif .curseur {
-  display: block;
-  position: fixed;
-  top: 0;
-  left: 0;
-  z-index: 60;
-  width: 28px;
-  height: 28px;
-  margin: -14px 0 0 -14px;
-  border: 2px solid var(--or);
-  border-radius: 50%;
-  pointer-events: none;
-  opacity: 0;
-  transition:
-    opacity 0.3s var(--ease-out-power3),
-    scale 0.4s var(--ease-out-expo);
-}
-html.curseur-actif .curseur.est-visible {
-  opacity: 0.9;
-}
-html.curseur-actif .curseur.est-sur-lien {
-  scale: 1.7;
-}
-
-/* Cascade des titres (mots masqués, animés par GSAP) */
-.cascade {
-  display: inline-block;
-  overflow: hidden;
-  vertical-align: top;
-  padding-bottom: 0.12em;
-  margin-bottom: -0.12em;
-}
-.cascade__in {
-  display: inline-block;
-}
-
-/* Scène 3D globale : tout au fond. Elle peint elle-même les couleurs des sections,
-   qui deviennent alors transparentes : le texte reste toujours au premier plan. */
-.scene-globale {
-  position: fixed;
-  inset: 0;
-  z-index: -1;
-  width: 100%;
-  height: 100%;
-  pointer-events: none;
-  visibility: hidden;
-}
-.scene-globale.est-pret {
-  visibility: visible;
-}
-html.scene-3d body,
-html.scene-3d main,
-html.scene-3d :is(.fond-ivoire, .fond-nuit, .fond-petrole) {
-  background-color: transparent !important;
-}
+/* Couleurs de la charte utilisées comme fonds d'exemple (aperçus par activité) */
+[data-fond='or'] { --fond: var(--or); --encre: var(--nuit); }
+[data-fond='or-pale'] { --fond: var(--or-pale); --encre: var(--nuit); }
+[data-fond='vert'] { --fond: var(--vert); --encre: var(--nuit); }
+[data-fond='corail'] { --fond: var(--corail); --encre: var(--nuit); }
+[data-fond='petrole'] { --fond: var(--petrole); --encre: var(--ivoire); }
+[data-fond='nuit'] { --fond: var(--nuit); --encre: var(--or-pale); }

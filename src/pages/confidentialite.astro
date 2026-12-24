@@ -1,18 +1,12 @@
 ---
 import Base from '../layouts/Base.astro';
-import Logo from '../components/ui/Logo.astro';
+import Entete from '../components/sections/Entete.astro';
+import Pied from '../components/sections/Pied.astro';
 import { contact } from '../content/textes';
 ---
 
 <Base titre="Politique de confidentialité | BIDOSS PARAISO" description="Comment BIDOSS PARAISO traite les données des personnes qui lui écrivent sur WhatsApp et Messenger, y compris par son assistant automatique.">
-  <header class="fond-petrole fond-sombre py-6">
-    <div class="conteneur flex items-center justify-between gap-4">
-      <a href="/" aria-label="BIDOSS PARAISO, retour à l'accueil">
-        <Logo variante="logo_horizontal_sans-slogan" couleur="couleur" decoratif class="h-12 w-auto" />
-      </a>
-      <a href="/" class="lien-souligne font-semibold">Retour à l'accueil</a>
-    </div>
-  </header>
+  <Entete accueil={false} />
   <main id="contenu" class="fond-ivoire py-16">
     <article class="conteneur max-w-3xl space-y-8 confidentialite">
       <h1 class="titre-2 text-petrole">Politique de confidentialité</h1>
@@ -63,12 +57,8 @@ import { contact } from '../content/textes';
       </section>
     </article>
   </main>
+  <Pied />
 </Base>
-
-<script>
-  import { charger3d } from '../scripts/charger3d';
-  charger3d();
-</script>
 
 <style>
   .confidentialite h2 {

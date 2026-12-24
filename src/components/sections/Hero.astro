@@ -1,242 +1,205 @@
 ---
-import Logo from '../ui/Logo.astro';
 import Bouton from '../ui/Bouton.astro';
-import { contact, hero, seo } from '../../content/textes';
-
-const mots = hero.titre.split(' ');
+import Enseigne from '../ui/Enseigne.astro';
+import { contact, enseigne, hero, metiers } from '../../content/textes';
 ---
 
-<section id="haut" class="hero fond-petrole fond-sombre motif-hex" data-hero aria-labelledby="hero-titre">
-  <canvas class="hero__reseau" data-reseau aria-hidden="true"></canvas>
-
+<section id="haut" class="hero fond-petrole fond-sombre" aria-labelledby="hero-titre">
   <div class="conteneur hero__grille">
-    <div class="hero__marque">
-      <Logo variante="logo_vertical" couleur="couleur" class="hero__logo" id="logo-intro" />
-      <p class="sr-only">{seo.slogan}</p>
-    </div>
-
-    <div class="hero__texte">
-      <h1 id="hero-titre" class="titre-1 hero__titre">
-        {mots.map((m, i) => (
-          <>
-            <span class="mot" style={`--i:${i}`}><span class="mot__in">{m}</span></span>{i < mots.length - 1 ? ' ' : ''}
-          </>
-        ))}
-      </h1>
+    <h1 id="hero-titre" class="titre-1 hero__titre">{hero.titre}</h1>
+    <Enseigne nom={enseigne.nom} metier={enseigne.metier} class="hero__enseigne" />
+    <div class="hero__suite">
       <p class="hero__sous-titre">{hero.sousTitre}</p>
-      <div class="hero__actions">
-        <Bouton href={contact.whatsapp} icone="whatsapp" taille="grand" externe>{hero.boutonPrincipal}</Bouton>
-        <Bouton href="#methode" variante="secondaire-fonce" taille="grand">{hero.boutonSecondaire}</Bouton>
+
+      <!-- Tout reste dans le navigateur : rien n'est envoyé tant que le visiteur n'ouvre pas WhatsApp -->
+      <form class="essai" data-essai autocomplete="off">
+        <label class="essai__libelle" for="nom-entreprise">{hero.champ}</label>
+        <input class="essai__champ" id="nom-entreprise" type="text" maxlength="34" placeholder={hero.champExemple} autocapitalize="words" spellcheck="false" enterkeyhint="done" data-champ-nom />
+        <fieldset class="essai__metiers">
+          <legend class="sr-only">{hero.metier}</legend>
+          {metiers.map((m) => (
+            <label class="jeton"><input type="radio" name="metier" id={`metier-${m.id}`} value={m.id} /><span>{m.libelle}</span></label>
+          ))}
+        </fieldset>
+      </form>
+
+      <div class="hero__actions" data-actions-hero>
+        <Bouton href={contact.whatsapp} icone="whatsapp" taille="grand" externe wa>{hero.boutonPrincipal}</Bouton>
+        <a class="hero__prix lien-souligne" href="#services">{hero.boutonSecondaire}</a>
       </div>
     </div>
   </div>
-
-  <button type="button" class="hero__passer" data-passer-intro>{hero.passer}</button>
 </section>
 
 <style>
   .hero {
     position: relative;
-    min-height: 100svh;
-    display: flex;
-    align-items: center;
-    padding: 88px 0 56px;
-    overflow: hidden;
-  }
-  .hero__reseau {
-    position: absolute;
-    inset: 0;
-    width: 100%;
-    height: 100%;
-    z-index: 0;
-    animation: fondu 1.2s 0.6s var(--ease-out-power3) both;
-  }
-  .hero:global(.a-la-3d) .hero__reseau {
-    opacity: 0;
-    transition: opacity 1.6s var(--ease-out-power3);
+    overflow: clip;
+    isolation: isolate;
   }
   .hero__grille {
     display: grid;
-    gap: 2rem;
-    justify-items: center;
-    text-align: center;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto calc(176px + 20px + 52px) auto;
+    padding-bottom: 2rem;
   }
-  .hero__marque {
-    width: 200px;
-  }
-  .hero__marque :global(.hero__logo) {
-    width: 100%;
-    height: auto;
-    overflow: visible;
-  }
+  /* Mobile : le titre est encadré par les deux tiges qui portent l'enseigne */
   .hero__titre {
-    color: var(--or);
-    max-width: 14ch;
-    margin-inline: auto;
+    grid-area: 1 / 1;
+    padding: 1.5rem 13% 1.25rem;
+    text-align: center;
+    text-wrap: balance;
+  }
+  .hero__grille > :global(.hero__enseigne) {
+    grid-area: 1 / 1 / 3 / 2;
+  }
+  .hero__suite {
+    grid-row: 3;
+    padding-top: clamp(1rem, 3svh, 1.75rem);
   }
   .hero__sous-titre {
-    margin: 1.25rem auto 0;
-    max-width: 34ch;
-    font-size: 1.0625rem;
-  }
-  .hero__actions {
-    display: flex;
-    flex-direction: column;
-    gap: 12px;
-    margin-top: 2rem;
-  }
-  .hero__passer {
     display: none;
-    position: absolute;
-    z-index: 2;
-    right: var(--gouttiere);
-    bottom: 16px;
-    padding: 10px 12px;
-    font-size: 0.8125rem;
-    color: var(--ivoire);
-    opacity: 0.8;
-    animation: disparait 0.4s 2.4s both;
   }
-  :global(html.js) .hero__passer {
+  .essai {
+    display: none;
+  }
+  :global(html.js) .essai {
     display: block;
   }
-  @media (min-width: 960px) {
-    .hero__grille {
-      grid-template-columns: 1.25fr 0.75fr;
-      justify-items: start;
-      text-align: left;
-      gap: 4rem;
-      align-items: center;
-    }
-    .hero__marque {
-      order: 2;
-      width: 340px;
-      justify-self: center;
-    }
-    .hero__titre,
-    .hero__sous-titre {
-      margin-inline: 0;
-    }
-    .hero__titre {
-      font-size: clamp(3.5rem, 6vw, 5.5rem);
-      max-width: 12ch;
-    }
-    .hero__sous-titre {
-      font-size: 1.25rem;
-      max-width: 30ch;
-    }
-    .hero__actions {
-      flex-direction: row;
-    }
+  .essai__libelle {
+    display: block;
+    font-weight: 600;
   }
-
-  /* ===== Intro (CSS pur : démarre à la première image, sans attendre le JS) =====
-     0,00 s  3 nœuds   · 0,35 s traits + centre · 0,70 s hexagone tracé
-     1,25 s  BIDOSS PARAISO · 1,55 s slogan · 0,80 s titre mot par mot
-     1,70 s  sous-titre · 1,85 s boutons → fin ≈ 2,4 s                        */
-  .hero :global(.l-noeud),
-  .hero :global(.l-centre) {
-    transform-box: fill-box;
-    transform-origin: center;
-    animation: noeud 0.6s var(--ease-out-expo) both;
+  .essai__champ {
+    width: 100%;
+    height: 56px;
+    margin-top: 0.5rem;
+    padding: 0 1rem;
+    border: 2px solid var(--or);
+    border-radius: var(--rayon);
+    background: var(--ivoire);
+    color: var(--ardoise);
+    font: 600 1.125rem/1 var(--font-texte);
   }
-  .hero :global(.l-noeud-1) { animation-delay: 0s; }
-  .hero :global(.l-noeud-2) { animation-delay: 0.08s; }
-  .hero :global(.l-noeud-3) { animation-delay: 0.16s; }
-  .hero :global(.l-centre) { animation-delay: 0.5s; }
-  .hero :global(.l-traits) {
-    stroke-dasharray: 30;
-    animation: trait-centre 0.5s 0.35s var(--ease-out-power3) both;
+  .essai__champ::placeholder {
+    color: color-mix(in srgb, var(--ardoise) 72%, var(--ivoire));
+    font-weight: 400;
   }
-  .hero :global(.l-hex) {
-    stroke-dasharray: 336;
-    animation: trace-hex 0.9s 0.7s var(--ease-inout-power2) both;
+  .essai__champ:focus-visible {
+    outline: 3px solid var(--or-pale);
+    outline-offset: 2px;
+    border-radius: var(--rayon);
   }
-  .hero :global(.l-txt) {
-    animation: monte 0.8s var(--ease-out-expo) both;
+  .essai__metiers {
+    display: flex;
+    gap: 8px;
+    margin: 0.75rem calc(var(--gouttiere) * -1) 0;
+    padding: 4px var(--gouttiere);
+    overflow-x: auto;
+    scrollbar-width: none;
   }
-  .hero :global(.l-txt-1) { animation-delay: 1.25s; }
-  .hero :global(.l-txt-2) { animation-delay: 1.33s; }
-  .hero :global(.l-txt-3) { animation-delay: 1.55s; }
-
-  .mot {
+  .jeton {
+    flex: none;
     position: relative;
-    display: inline-block;
-    overflow: hidden;
-    vertical-align: top;
-    padding-bottom: 0.08em;
+    cursor: pointer;
   }
-  .mot__in {
-    display: inline-block;
-    animation: mot 0.8s calc(0.8s + var(--i) * 0.06s) var(--ease-out-expo) both;
-  }
-  /* Masque : un volet couleur fond se retire (le texte est peint dès la 1re image) */
-  .mot::after {
-    content: "";
+  .jeton input {
     position: absolute;
     inset: 0;
-    background: var(--petrole);
-    transform-origin: right;
-    animation: volet 0.7s calc(0.8s + var(--i) * 0.06s) var(--ease-out-expo) both;
+    opacity: 0;
+    cursor: pointer;
   }
-  .hero__sous-titre {
-    animation: monte 0.8s 1.7s var(--ease-out-expo) both;
+  .jeton span {
+    display: grid;
+    place-items: center;
+    min-height: 44px;
+    padding: 0 1rem;
+    border: 2px solid color-mix(in srgb, var(--ivoire) 40%, transparent);
+    border-radius: var(--rayon);
+    font: 600 0.9375rem/1 var(--font-texte);
+    transition: background-color 0.2s, color 0.2s, border-color 0.2s;
+  }
+  @media (hover: hover) {
+    .jeton:hover span {
+      border-color: var(--or);
+    }
+  }
+  .jeton input:checked + span {
+    background: var(--or);
+    border-color: var(--or);
+    color: var(--nuit);
+  }
+  .jeton input:focus-visible + span {
+    outline: 3px solid var(--or-pale);
+    outline-offset: 2px;
   }
   .hero__actions {
-    animation: monte 0.8s 1.85s var(--ease-out-expo) both;
+    position: relative;
+    display: grid;
+    justify-items: center;
+    gap: 0.5rem;
+    margin-top: 1.75rem;
+  }
+  /* Mur peint en deux tons, comme les façades de boutique : le bas commence au-dessus du bouton */
+  .hero__actions::before {
+    content: '';
+    position: absolute;
+    z-index: -1;
+    inset: -1rem -100vw -100vh;
+    background: var(--nuit);
+  }
+  .hero__actions > :global(.bouton) {
+    width: 100%;
+  }
+  .hero__prix {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    font-weight: 600;
   }
 
-  /* Intro passée (clic, scroll, touche) : tout prend son état final */
-  .hero.intro-passee :global(*),
-  .hero.intro-passee .mot::after {
-    animation: none !important;
-  }
-  .hero.intro-passee .mot::after {
-    transform: scaleX(0);
-  }
-
-  @keyframes noeud {
-    from { scale: 0; }
-  }
-  @keyframes trait-centre {
-    from { stroke-dashoffset: 30; }
-    to { stroke-dashoffset: 0; }
-  }
-  @keyframes trace-hex {
-    from { stroke-dashoffset: 336; }
-    to { stroke-dashoffset: 0; }
-  }
-  /* « translate » (et non « transform ») : ne remplace pas le transform des calques SVG */
-  @keyframes monte {
-    from { opacity: 0; translate: 0 16px; }
-  }
-  @keyframes mot {
-    from { translate: 0 45%; }
-  }
-  @keyframes volet {
-    from { transform: scaleX(1); }
-    to { transform: scaleX(0); }
-  }
-  @keyframes disparait {
-    to { opacity: 0; visibility: hidden; }
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    .hero :global(*),
-    .hero__sous-titre,
-    .hero__actions,
-    .mot__in {
-      animation: fondu 150ms both !important;
+  @media (min-width: 960px) {
+    .hero__grille {
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1.08fr);
+      grid-template-rows: minmax(1.25rem, 1fr) auto auto minmax(0, 1fr);
+      column-gap: clamp(2.5rem, 5vw, 5rem);
+      min-height: min(calc(100svh - var(--entete)), 860px);
+      padding-block: 0 1.25rem;
     }
-    .mot::after {
-      animation: none !important;
-      transform: scaleX(0);
+    .hero__titre {
+      grid-area: 2 / 1;
+      padding: 0;
+      font-size: clamp(3rem, min(6.2vw, 8.8svh), 5.5rem);
+      text-align: left;
     }
-    .hero__passer {
-      display: none;
+    .hero__grille > :global(.hero__enseigne) {
+      grid-area: 1 / 2 / -1 / 3;
+      /* Longueur des tiges : l'enseigne pend au tiers haut du mur */
+      padding-bottom: clamp(4rem, 17svh, 10rem);
     }
-  }
-  @keyframes fondu {
-    from { opacity: 0; }
+    .hero__suite {
+      grid-area: 3 / 1;
+    }
+    .hero__sous-titre {
+      display: block;
+      max-width: 34ch;
+      margin-bottom: clamp(0.75rem, 2.4svh, 1.5rem);
+      font-size: 1.25rem;
+    }
+    .essai__metiers {
+      flex-wrap: wrap;
+      margin-inline: 0;
+      padding-inline: 0;
+      overflow: visible;
+    }
+    .hero__actions {
+      display: flex;
+      align-items: center;
+      gap: 1.75rem;
+      margin-top: 2.75rem;
+    }
+    .hero__actions > :global(.bouton) {
+      width: auto;
+    }
   }
 </style>

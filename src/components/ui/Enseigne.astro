@@ -1,0 +1,196 @@
+---
+/**
+ * L'enseigne : deux panneaux suspendus à l'en-tête, avec une vraie épaisseur (3D en CSS).
+ * Le nom et l'activité suivent ce que le visiteur écrit (src/scripts/main.ts) ;
+ * le balancement est dans src/scripts/enseigne.ts. Sans JS, elle est simplement immobile.
+ */
+interface Props {
+  nom: string;
+  metier: string;
+  class?: string;
+}
+const { nom, metier, class: classe = '' } = Astro.props;
+---
+
+<div class:list={['enseigne', classe]} data-enseigne aria-hidden="true">
+  <div class="balancier" data-balancier>
+    <span class="tige"></span><span class="tige tige--d"></span>
+    <div class="panneau panneau--nom">
+      <span class="tranche tranche--h"></span><span class="tranche tranche--b"></span>
+      <span class="tranche tranche--g"></span><span class="tranche tranche--d"></span>
+      <div class="face"><span class="lettres" data-lettres data-nom>{nom}</span></div>
+    </div>
+    <div class="balancier balancier--2" data-balancier-2>
+      <span class="tige"></span><span class="tige tige--d"></span>
+      <div class="panneau panneau--metier">
+        <span class="tranche tranche--h"></span><span class="tranche tranche--b"></span>
+        <span class="tranche tranche--g"></span><span class="tranche tranche--d"></span>
+        <div class="face"><span class="lettres" data-lettres data-metier>{metier}</span></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<style>
+  .enseigne {
+    --ep: 18px; /* épaisseur des panneaux */
+    --h1: 176px; /* hauteur du grand panneau */
+    --h2: 52px;
+    --lien: 20px;
+    display: flex;
+    flex-direction: column;
+    perspective: 1100px;
+    perspective-origin: 50% 60%;
+    user-select: none;
+    touch-action: pan-y;
+  }
+  .balancier {
+    position: relative;
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    transform-origin: 50% 0;
+    transform-style: preserve-3d;
+    transform: rotateY(-13deg) rotateX(2deg);
+    will-change: transform;
+  }
+  .balancier--2 {
+    flex: none;
+    width: 62%;
+    margin-inline: auto;
+    padding-top: var(--lien);
+    transform: none;
+  }
+  .tige {
+    position: absolute;
+    top: -5rem; /* dépasse sous l'en-tête : la tige ne se décroche jamais */
+    left: 9%;
+    width: 4px;
+    height: calc(100% - var(--h1) - var(--h2) - var(--lien) + 5rem + 2px);
+    background: var(--or);
+  }
+  .tige--d {
+    left: auto;
+    right: 9%;
+  }
+  .balancier--2 > .tige {
+    top: 0;
+    height: calc(var(--lien) + 2px);
+    left: 14%;
+  }
+  .balancier--2 > .tige--d {
+    left: auto;
+    right: 14%;
+  }
+  .panneau {
+    position: relative;
+    flex: none;
+    transform-style: preserve-3d;
+  }
+  .panneau--nom {
+    height: var(--h1);
+    --plat: var(--or);
+    --cote: var(--or-tranche);
+    --filet: var(--nuit);
+    color: var(--nuit);
+  }
+  .panneau--metier {
+    height: var(--h2);
+    --plat: var(--nuit);
+    --cote: color-mix(in srgb, var(--nuit) 70%, black);
+    --filet: var(--or);
+    color: var(--or-pale);
+  }
+  .face {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    padding: 0 7%;
+    background: var(--plat);
+    transform: translateZ(calc(var(--ep) / 2));
+    text-align: center;
+  }
+  /* Filet peint, comme sur les enseignes de boutique */
+  .face::before {
+    content: '';
+    position: absolute;
+    inset: 9px;
+    border: 2px solid var(--filet);
+    border-radius: 4px;
+  }
+  .panneau--metier .face::before {
+    inset: 5px;
+  }
+  .lettres {
+    display: block;
+    max-width: 100%;
+    font: 600 2.75rem/1.02 var(--font-titre);
+    letter-spacing: -0.03em;
+    text-wrap: balance;
+  }
+  .panneau--metier .lettres {
+    font-size: 1.125rem;
+    letter-spacing: 0;
+    white-space: nowrap;
+  }
+  .tranche {
+    position: absolute;
+    background: var(--cote);
+  }
+  .tranche--h,
+  .tranche--b {
+    left: 0;
+    right: 0;
+    height: var(--ep);
+  }
+  .tranche--h {
+    top: calc(var(--ep) / -2);
+    transform: rotateX(90deg);
+  }
+  .tranche--b {
+    bottom: calc(var(--ep) / -2);
+    transform: rotateX(-90deg);
+  }
+  .tranche--g,
+  .tranche--d {
+    top: 0;
+    bottom: 0;
+    width: var(--ep);
+  }
+  .tranche--g {
+    left: calc(var(--ep) / -2);
+    transform: rotateY(-90deg);
+  }
+  .tranche--d {
+    right: calc(var(--ep) / -2);
+    transform: rotateY(90deg);
+  }
+  @media (min-width: 960px) {
+    .enseigne {
+      --ep: 30px;
+      --h1: clamp(200px, min(24vw, 36svh), 340px);
+      --h2: 84px;
+      --lien: 32px;
+      perspective: 1500px;
+    }
+    .tige {
+      width: 6px;
+    }
+    .face::before {
+      inset: 14px;
+      border-width: 3px;
+    }
+    .panneau--metier .face::before {
+      inset: 8px;
+      border-width: 2px;
+    }
+    .lettres {
+      font-size: 5rem;
+    }
+    .panneau--metier .lettres {
+      font-size: 1.75rem;
+    }
+  }
+</style>

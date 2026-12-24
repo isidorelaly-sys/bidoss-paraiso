@@ -11,19 +11,15 @@ const seul = args.find((a) => a.startsWith('--format='))?.slice(9);
 mkdirSync('captures', { recursive: true });
 
 const etapes = [
-  ['constat', '.constat', 0, 1800],
-  ['services', '#services', 0, 2200],
-  ['demo-1', '[data-demo]', 0.05, 900],
-  ['demo-2', '[data-demo]', 0.75, 900],
-  ['demo-3', '[data-demo]', 1.45, 900],
-  ['methode-1', '#methode', 0.05, 900],
-  ['methode-2', '#methode', 0.6, 900],
-  ['methode-3', '#methode', 1.25, 900],
-  ['realisations', '#realisations', 0, 1800],
-  ['pourquoi', '#pourquoi', 0, 1800],
-  ['faq', '#faq', 0, 900],
-  ['cta', '.cta', 0, 2000],
-  ['pied', 'footer', 0, 600],
+  ['vitrine', '.vitrine', 0, 600],
+  ['offres-1', '#services', 0, 400],
+  ['offres-2', '#services', 1, 400],
+  ['realisations', '#realisations', 0, 900],
+  ['avant-apres', '.cas', 0, 900],
+  ['methode', '#methode', 0, 600],
+  ['faq', '#faq', 0, 400],
+  ['contact', '#contact', 0, 400],
+  ['pied', 'footer', 0, 400],
 ];
 const formats = [
   { id: 'mobile', viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true },
@@ -40,7 +36,7 @@ for (const f of formats) {
   await page.goto(url, { waitUntil: 'load' });
   await page.waitForTimeout(2800);
   for (const [nom, sel, decalage, attente] of etapes) {
-    // Défilement progressif (déclenche ScrollTrigger comme un vrai visiteur)
+    // Défilement progressif (comme un vrai visiteur)
     const cible = await page.evaluate(([s, d]) => {
       const el = document.querySelector(s);
       if (!el) return null;

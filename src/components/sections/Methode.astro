@@ -1,157 +1,151 @@
 ---
-import { methode } from '../../content/textes';
+import { methode, pourquoi } from '../../content/textes';
 ---
 
-<section id="methode" class="methode fond-nuit fond-sombre" aria-labelledby="methode-titre" data-methode>
-  <div class="methode__epingle" data-methode-epingle>
-    <div class="conteneur">
-      <div class="methode__entete">
-        <p class="surtitre text-or-pale">{methode.surtitre}</p>
-        <h2 id="methode-titre" class="titre-2 text-or mt-3">{methode.titre}</h2>
-      </div>
+<section id="methode" class="methode fond-petrole fond-sombre bande" aria-labelledby="methode-titre">
+  <div class="conteneur">
+    <h2 id="methode-titre" class="titre-2">{methode.titre}</h2>
+    <ol class="etapes">
+      {methode.etapes.map((e, i) => (
+        <li class="etape" style={`--i:${i}`}>
+          <span class="etape__num" aria-hidden="true"><span>{i + 1}</span></span>
+          <h3 class="etape__nom">{e.nom}</h3>
+          <p>{e.texte}</p>
+        </li>
+      ))}
+    </ol>
 
-      <div class="etapes" data-etapes>
-        <span class="etapes__rail" aria-hidden="true"><span class="etapes__ligne" data-ligne></span></span>
-        <ol class="etapes__liste">
-        {methode.etapes.map((e, i) => (
-          <li class="etape" data-etape={i}>
-            <span class="etape__noeud" aria-hidden="true">
-              <svg viewBox="0 0 40 46"><polygon points="20,2 38,12.5 38,33.5 20,44 2,33.5 2,12.5" /></svg>
-              <span>{i + 1}</span>
-            </span>
-            <div>
-              <h3 class="etape__nom">{e.nom}</h3>
-              <p class="etape__texte">{e.texte}</p>
-            </div>
-          </li>
-        ))}
-        </ol>
-      </div>
-    </div>
+    <ul id="pourquoi" class="valeurs">
+      {pourquoi.valeurs.map((v) => <li><h3>{v.titre}</h3><p>{v.texte}</p></li>)}
+    </ul>
   </div>
 </section>
 
 <style>
-  .methode__epingle {
-    min-height: 100svh;
-    display: flex;
-    align-items: center;
-    padding: clamp(5rem, 10vw, 7rem) 0;
-  }
-  .methode__entete {
-    margin-bottom: clamp(2.5rem, 6vw, 4rem);
-  }
   .etapes {
-    position: relative;
-    --noeud: 46px;
-  }
-  .etapes__liste {
     display: grid;
-    gap: 2rem;
-  }
-  /* Rail vertical (mobile) */
-  .etapes__rail {
-    position: absolute;
-    left: calc(var(--noeud) / 2 - 1px);
-    top: calc(var(--noeud) / 2);
-    bottom: calc(var(--noeud) / 2);
-    width: 2px;
-    background: color-mix(in srgb, var(--ivoire) 18%, transparent);
-  }
-  .etapes__ligne {
-    position: absolute;
-    inset: 0;
-    background: var(--or);
-    transform-origin: top;
-    transform: scaleY(1);
+    margin-top: clamp(2.25rem, 5vw, 4rem);
   }
   .etape {
     position: relative;
     display: grid;
-    align-content: start;
-    grid-template-columns: var(--noeud) 1fr;
-    gap: 1.25rem;
-    align-items: start;
+    grid-template-columns: 60px minmax(0, 1fr);
+    column-gap: 1.25rem;
+    padding-bottom: 2.25rem;
   }
-  .etape__noeud {
+  .etape p {
+    grid-column: 2;
+    max-width: 34ch;
+  }
+  /* Le fil doré relie les étapes, comme les nœuds du logo */
+  .etape::before {
+    content: '';
+    position: absolute;
+    left: 28.5px;
+    top: 0;
+    bottom: 0;
+    width: 3px;
+    background: var(--or);
+  }
+  .etape:last-child {
+    padding-bottom: 0;
+  }
+  .etape:last-child::before {
+    display: none;
+  }
+  .etape__num {
+    grid-row: 1 / 3;
     position: relative;
-    width: var(--noeud);
-    height: calc(var(--noeud) * 1.15);
     display: grid;
     place-items: center;
-    font: 600 1rem/1 var(--font-titre);
+    width: 60px;
+    height: 69px;
+    clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%);
+    background: var(--or);
     color: var(--nuit);
-  }
-  .etape__noeud svg {
-    position: absolute;
-    inset: 0;
-    width: 100%;
-    height: 100%;
-  }
-  .etape__noeud polygon {
-    fill: var(--or);
-    stroke: var(--or);
-    stroke-width: 2;
-    transition: fill 0.4s var(--ease-out-power3);
-  }
-  .etape__noeud span {
-    position: relative;
-    transition: color 0.4s var(--ease-out-power3);
+    font: 600 1.625rem/1 var(--font-titre);
   }
   .etape__nom {
-    font-size: 1.375rem;
+    padding-top: 0.35rem;
+    margin-bottom: 0.35rem;
+    font-size: 1.5rem;
     color: var(--or);
-    margin-top: 0.6rem;
   }
-  .etape__texte {
-    margin-top: 0.4rem;
-    max-width: 30ch;
-    transition: opacity 0.4s var(--ease-out-power3);
+  .valeurs {
+    display: grid;
+    gap: 1.5rem 2rem;
+    margin-top: clamp(3rem, 7vw, 5.5rem);
+    padding-top: 2rem;
+    border-top: 1px solid color-mix(in srgb, var(--or) 45%, transparent);
   }
-
-  /* Avec JS : étapes éteintes jusqu'à ce que la ligne les atteigne */
-  :global(html.js) .methode:not(.est-statique) .etapes__ligne {
-    transform: scaleY(0);
+  .valeurs h3 {
+    margin-bottom: 0.25rem;
+    font-size: 1.25rem;
   }
-  :global(html.js) .methode:not(.est-statique) .etape:not(.est-allumee) .etape__noeud polygon {
-    fill: var(--nuit);
+  .valeurs p {
+    max-width: 32ch;
   }
-  :global(html.js) .methode:not(.est-statique) .etape:not(.est-allumee) .etape__noeud span {
-    color: var(--or-pale);
+  @media (min-width: 560px) {
+    .valeurs {
+      grid-template-columns: repeat(2, 1fr);
+    }
   }
-  /* Éteint mais lisible (contraste ≥ 4,5:1 vérifié) */
-  :global(html.js) .methode:not(.est-statique) .etape:not(.est-allumee) .etape__nom,
-  :global(html.js) .methode:not(.est-statique) .etape:not(.est-allumee) .etape__texte {
-    color: color-mix(in srgb, var(--ivoire) 68%, var(--nuit));
-  }
-  .etape__nom,
-  .etape__texte {
-    transition: color 0.4s var(--ease-out-power3);
-  }
-
-  /* Rail horizontal (desktop) */
   @media (min-width: 960px) {
-    .etapes__liste {
+    .etapes {
       grid-template-columns: repeat(4, 1fr);
-      gap: 2rem;
-    }
-    .etapes__rail {
-      left: calc(var(--noeud) / 2);
-      right: calc(25% - var(--noeud) / 2 - 1.5rem);
-      top: calc(var(--noeud) * 0.575 - 1px);
-      bottom: auto;
-      height: 2px;
-      width: auto;
-    }
-    .etapes__ligne {
-      transform-origin: left;
-    }
-    :global(html.js) .methode:not(.est-statique) .etapes__ligne {
-      transform: scaleX(0);
     }
     .etape {
-      grid-template-columns: 1fr;
-      gap: 1rem;
+      display: block;
+      padding: 0 2rem 0 0;
     }
+    .etape::before {
+      left: 0;
+      right: 0;
+      top: 43px;
+      bottom: auto;
+      width: auto;
+      height: 3px;
+    }
+    .etape__num {
+      width: 76px;
+      height: 88px;
+      font-size: 2rem;
+    }
+    .etape__nom {
+      padding-top: 1.5rem;
+      font-size: 1.75rem;
+    }
+    .valeurs {
+      grid-template-columns: repeat(4, 1fr);
+      gap: 0;
+    }
+    .valeurs li {
+      padding-right: 2rem;
+    }
+  }
+  /* Le fil se tire d'une étape à l'autre pendant qu'on descend */
+  @media (prefers-reduced-motion: no-preference) {
+    @supports (animation-timeline: view()) {
+      .etapes {
+        view-timeline: --etapes block;
+      }
+      .etape::before {
+        transform-origin: 0 0;
+        animation: tire-v linear both;
+        animation-timeline: --etapes;
+        animation-range: cover calc(18% + var(--i) * 12%) cover calc(32% + var(--i) * 12%);
+      }
+    }
+  }
+  @media (min-width: 960px) {
+    .etape::before {
+      animation-name: tire-h;
+    }
+  }
+  @keyframes tire-v {
+    from { transform: scaleY(0); }
+  }
+  @keyframes tire-h {
+    from { transform: scaleX(0); }
   }
 </style>

@@ -1,0 +1,41 @@
+---
+import Icone from '../ui/Icone.astro';
+import { contact, footer } from '../../content/textes';
+---
+
+<!-- Toujours sous le pouce : visible dès que le bouton de l'accueil sort de l'écran -->
+<a class="barre" href={contact.whatsapp} target="_blank" rel="noopener" data-wa data-barre>
+  <Icone nom="whatsapp" taille={22} />
+  <span data-barre-texte data-defaut={footer.barre} data-choix={footer.barreChoix}>{footer.barre}</span>
+  <span class="sr-only"> (s'ouvre dans WhatsApp)</span>
+</a>
+
+<style>
+  .barre {
+    position: fixed;
+    left: 12px;
+    right: 12px;
+    bottom: max(12px, env(safe-area-inset-bottom));
+    z-index: 40;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    min-height: 56px;
+    border: 2px solid var(--nuit);
+    border-radius: var(--rayon);
+    background: var(--or);
+    color: var(--nuit);
+    font: 600 1.0625rem/1 var(--font-texte);
+    transition: translate 0.35s var(--ease-out-expo), visibility 0.35s;
+  }
+  :global(html.js) .barre:not(.est-visible) {
+    translate: 0 calc(100% + 24px);
+    visibility: hidden;
+  }
+  @media (min-width: 960px) {
+    .barre {
+      display: none;
+    }
+  }
+</style>

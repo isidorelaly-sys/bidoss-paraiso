@@ -1,6 +1,6 @@
 ---
 import '../styles/global.css';
-import { contact, seo } from '../content/textes';
+import { contact, offres, seo } from '../content/textes';
 
 interface Props {
   titre?: string;
@@ -28,7 +28,7 @@ const jsonLd = {
   ...(contact.pageOfficielle ? { sameAs: [contact.pageOfficielle] } : {}),
   areaServed: contact.zoneDesservie,
   address: { '@type': 'PostalAddress', addressLocality: contact.ville, addressCountry: 'BJ' },
-  knowsAbout: ['Création de logo', 'Création de site web', 'Fiche Google', 'Community management'],
+  knowsAbout: offres.groupes.flatMap((g) => g.liste.map((o) => o.nom)),
 };
 ---
 
@@ -75,7 +75,6 @@ const jsonLd = {
   <body>
     <a class="lien-evitement" href="#contenu">Aller au contenu</a>
     <slot />
-    <canvas class="scene-globale" data-scene3d aria-hidden="true"></canvas>
   </body>
 </html>
 

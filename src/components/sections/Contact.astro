@@ -1,0 +1,100 @@
+---
+import Bouton from '../ui/Bouton.astro';
+import { contact, contacts, ctaFinal, message } from '../../content/textes';
+---
+
+<!-- Le dernier écran est l'enseigne vue de près : fond or, filet peint, lettres bleu nuit -->
+<section id="contact" class="contact fond-or" aria-labelledby="contact-titre">
+  <div class="conteneur contact__cadre">
+    <div class="contact__grille">
+      <div>
+        <h2 id="contact-titre" class="contact__titre">{ctaFinal.titre}</h2>
+        <p class="chapeau">{ctaFinal.texte}</p>
+      </div>
+      <div class="contact__envoi">
+        <p class="bulle" data-message>{message.salut} {message.defaut}</p>
+        <Bouton href={contact.whatsapp} icone="whatsapp" taille="grand" variante="nuit" externe wa>{ctaFinal.bouton}</Bouton>
+      </div>
+    </div>
+    <ul class="moyens" aria-label={contacts.titre}>
+      <li><a href={`tel:${contact.telephoneInternational}`}><span>{contacts.appel}</span>{contact.telephoneAffiche}</a></li>
+      <li><a href={`mailto:${contact.email}`}><span>{contacts.email}</span>{contact.email}</a></li>
+      {contact.pageOfficielle && (
+        <li><a href={contact.pageOfficielle} target="_blank" rel="noopener"><span>{contacts.facebook}</span>{contacts.facebookNom}</a></li>
+      )}
+    </ul>
+  </div>
+</section>
+
+<style>
+  .contact {
+    padding: clamp(0.75rem, 1.6vw, 1.5rem);
+  }
+  .contact__cadre {
+    max-width: none;
+    padding: clamp(2.5rem, 6vw, 6rem) clamp(1.1rem, 5vw, 5rem) clamp(1.5rem, 3vw, 2.5rem);
+    border: 3px solid var(--nuit);
+    border-radius: var(--rayon);
+  }
+  .contact__grille,
+  .moyens {
+    max-width: 74rem;
+    margin-inline: auto;
+  }
+  .contact__grille {
+    display: grid;
+    gap: 2.25rem;
+  }
+  .contact__titre {
+    font-size: clamp(2.75rem, 8.4vw, 7rem);
+    line-height: 0.98;
+    letter-spacing: -0.035em;
+  }
+  .contact__envoi {
+    display: grid;
+    gap: 1rem;
+    align-content: center;
+  }
+  .bulle {
+    position: relative;
+    padding: 1.25rem 1.4rem;
+    border-radius: var(--rayon) var(--rayon) 0 var(--rayon);
+    background: var(--ivoire);
+    color: var(--ardoise);
+    font-size: 1.125rem;
+    overflow-wrap: anywhere;
+    white-space: pre-line;
+  }
+  .moyens {
+    display: grid;
+    gap: 0.25rem 2.5rem;
+    margin-top: clamp(2.25rem, 5vw, 4rem);
+    padding-top: 1.25rem;
+    border-top: 3px solid var(--nuit);
+  }
+  .moyens a {
+    display: grid;
+    align-content: center;
+    min-height: 60px;
+    font: 600 1.125rem/1.3 var(--font-titre);
+    overflow-wrap: anywhere;
+  }
+  .moyens a:hover {
+    text-decoration: underline;
+    text-decoration-thickness: 2px;
+    text-underline-offset: 4px;
+  }
+  .moyens span {
+    font: 400 0.9375rem/1.3 var(--font-texte);
+  }
+  @media (min-width: 960px) {
+    .contact__grille {
+      grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+      gap: 4rem;
+    }
+    .moyens {
+      grid-template-columns: repeat(3, auto);
+      justify-content: space-between;
+    }
+  }
+</style>

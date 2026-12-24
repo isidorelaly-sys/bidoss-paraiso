@@ -1,5 +1,7 @@
 # Rapport final — site BIDOSS PARAISO
 
+> Version de novembre 2026. Le site actuel est décrit dans [`RAPPORT-2027.md`](RAPPORT-2027.md).
+
 Mesures du 27/11/2026 sur la version de production (`npm run build` puis `npm run preview`),
 Lighthouse 12, Chromium headless.
 

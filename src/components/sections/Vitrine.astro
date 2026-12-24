@@ -1,0 +1,321 @@
+---
+import Icone from '../ui/Icone.astro';
+import { enseigne, metiers, vitrine } from '../../content/textes';
+// Tant que le visiteur n'a rien choisi, l'exemple est celui de « Autre » (neutre).
+const depart = metiers[metiers.length - 1]!;
+---
+
+<section class="vitrine fond-ivoire bande" aria-labelledby="vitrine-titre">
+  <div class="conteneur vitrine__entete">
+    <h2 id="vitrine-titre" class="titre-2 text-petrole">{vitrine.titre}</h2>
+    <p class="chapeau">{vitrine.texte}</p>
+  </div>
+
+  <div class="conteneur vues" data-fond={depart.fond} data-vues tabindex="0" role="group" aria-label={vitrine.apercu}>
+    <figure class="vue">
+      <div class="cadre fiche" aria-hidden="true">
+        <div class="fiche__carte">
+          <svg class="fiche__repere" viewBox="0 0 100 124"><path d="M50 122 14 74V28L50 4l36 24v46Z" /><circle cx="50" cy="50" r="15" /></svg>
+        </div>
+        <div class="fiche__corps">
+          <p class="fiche__nom" data-nom>{enseigne.nom}</p>
+          <p data-metier>{enseigne.metier}</p>
+          <ul class="fiche__actions">
+            <li><span><Icone nom="telephone" taille={20} /></span>Appeler</li>
+            <li><span><Icone nom="google" taille={20} /></span>Itinéraire</li>
+            <li><span><Icone nom="whatsapp" taille={20} /></span>WhatsApp</li>
+          </ul>
+          <ul class="fiche__lignes">
+            {vitrine.fiche.lignes.map((l) => <li>{l}</li>)}
+          </ul>
+        </div>
+      </div>
+      <figcaption><strong>{vitrine.fiche.titre}</strong>{vitrine.fiche.texte}</figcaption>
+    </figure>
+
+    <figure class="vue vue--large">
+      <div class="cadre site" aria-hidden="true">
+        <div class="site__onglet"><span data-nom>{enseigne.nom}</span></div>
+        <div class="site__une">
+          <p class="site__nom" data-nom>{enseigne.nom}</p>
+          <span class="site__bouton"><Icone nom="whatsapp" taille={18} /><span data-m-bouton>{depart.bouton}</span></span>
+        </div>
+        <ul class="site__rubriques" data-m-rubriques>
+          {depart.rubriques.map((r) => <li>{r}</li>)}
+        </ul>
+      </div>
+      <figcaption><strong>{vitrine.site.titre}</strong>{vitrine.site.texte}</figcaption>
+    </figure>
+
+    <figure class="vue">
+      <div class="cadre page" aria-hidden="true">
+        <div class="page__tete">
+          <span class="page__initiale" data-initiale>{enseigne.nom[0]}</span>
+          <p><span class="page__nom" data-nom>{enseigne.nom}</span><span data-metier>{enseigne.metier}</span></p>
+        </div>
+        <div class="page__visuel"><p data-m-publication>{depart.publication}</p></div>
+        <div class="page__actions"><Icone nom="coeur" taille={24} /><Icone nom="reseaux" taille={24} /><Icone nom="fleche" taille={24} /></div>
+      </div>
+      <figcaption><strong>{vitrine.page.titre}</strong>{vitrine.page.texte}</figcaption>
+    </figure>
+  </div>
+</section>
+
+<style>
+  .vues {
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: min(82%, 21rem);
+    gap: 1rem;
+    margin-top: clamp(2.25rem, 5vw, 4rem);
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    scroll-padding-inline: var(--gouttiere);
+    scrollbar-width: none;
+  }
+  .vue {
+    display: grid;
+    grid-template-rows: 1fr auto;
+    min-width: 0;
+    scroll-snap-align: start;
+  }
+  .cadre {
+    height: 25rem;
+    border: 3px solid var(--nuit);
+    border-radius: var(--rayon);
+    overflow: hidden;
+    background: #fff;
+    color: var(--ardoise);
+  }
+  figcaption {
+    margin-top: 1rem;
+    max-width: 34ch;
+  }
+  figcaption strong {
+    display: block;
+    font: 600 1.25rem/1.3 var(--font-titre);
+    color: var(--petrole);
+  }
+  .fiche__nom,
+  .site__nom,
+  .page__nom,
+  .site__onglet span {
+    overflow-wrap: anywhere;
+  }
+
+  /* Fiche Google */
+  .fiche {
+    display: grid;
+    grid-template-rows: 7.5rem 1fr;
+  }
+  .fiche__carte {
+    position: relative;
+    display: grid;
+    place-items: center;
+    background: var(--fond);
+    transition: background-color 0.4s;
+  }
+  .fiche__repere {
+    height: 78%;
+    fill: var(--encre);
+  }
+  .fiche__repere circle {
+    fill: var(--fond);
+  }
+  .fiche__corps {
+    padding: 1.1rem 1.25rem;
+  }
+  .fiche__nom {
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    font: 600 1.375rem/1.15 var(--font-titre);
+    color: var(--nuit);
+  }
+  .fiche__actions {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 0.5rem;
+    margin-top: 0.9rem;
+    font-size: 0.8125rem;
+    text-align: center;
+  }
+  .fiche__actions span {
+    display: grid;
+    place-items: center;
+    height: 40px;
+    margin-bottom: 4px;
+    border-radius: var(--rayon);
+    background: var(--petrole);
+    color: var(--ivoire);
+  }
+  .fiche__lignes {
+    margin-top: 0.75rem;
+    font-size: 0.9375rem;
+  }
+  .fiche__lignes li {
+    padding: 0.4rem 0;
+    border-top: 1px solid color-mix(in srgb, var(--ardoise) 18%, transparent);
+  }
+
+  /* Site web */
+  .site {
+    display: grid;
+    grid-template-rows: auto 1fr auto;
+  }
+  .site__onglet {
+    padding: 8px 8px 0;
+    background: var(--nuit);
+  }
+  .site__onglet span {
+    display: inline-block;
+    max-width: 70%;
+    padding: 8px 14px;
+    border-radius: 6px 6px 0 0;
+    background: #fff;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    vertical-align: bottom;
+    font: 600 0.8125rem/1.2 var(--font-texte);
+  }
+  .site__une {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: flex-start;
+    gap: 1.25rem;
+    padding: 1.5rem;
+    background: var(--fond);
+    color: var(--encre);
+    transition: background-color 0.4s, color 0.4s;
+  }
+  .site__nom {
+    font: 600 clamp(2rem, 4.4vw, 3.75rem)/1 var(--font-titre);
+    letter-spacing: -0.03em;
+    text-wrap: balance;
+  }
+  .site__bouton {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 12px 18px;
+    border-radius: var(--rayon);
+    background: var(--ivoire);
+    color: var(--nuit);
+    font-weight: 600;
+  }
+  .site__rubriques {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    font: 600 0.9375rem/1.2 var(--font-titre);
+    color: var(--nuit);
+  }
+  .site__rubriques :global(li) {
+    display: grid;
+    place-items: center;
+    min-height: 5rem;
+    padding: 0.5rem;
+    text-align: center;
+  }
+  .site__rubriques :global(li + li) {
+    border-left: 1px solid color-mix(in srgb, var(--ardoise) 18%, transparent);
+  }
+
+  /* Publication */
+  .page {
+    display: grid;
+    grid-template-rows: auto 1fr auto;
+  }
+  .page__tete {
+    display: grid;
+    grid-template-columns: 44px 1fr;
+    gap: 0.75rem;
+    align-items: center;
+    padding: 0.9rem 1rem;
+    font-size: 0.875rem;
+    line-height: 1.3;
+  }
+  .page__initiale {
+    display: grid;
+    place-items: center;
+    aspect-ratio: 1;
+    border-radius: 50%;
+    background: var(--fond);
+    color: var(--encre);
+    font: 600 1.25rem/1 var(--font-titre);
+    text-transform: uppercase;
+  }
+  .page__tete p {
+    min-width: 0;
+  }
+  .page__nom {
+    display: block;
+    font-weight: 600;
+    font-size: 1rem;
+    color: var(--nuit);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .page__visuel {
+    display: grid;
+    align-items: end;
+    padding: 1.25rem;
+    background: var(--fond);
+    color: var(--encre);
+    transition: background-color 0.4s, color 0.4s;
+  }
+  .page__visuel p {
+    font: 600 2.125rem/1.02 var(--font-titre);
+    letter-spacing: -0.02em;
+  }
+  .page__actions {
+    display: flex;
+    gap: 1rem;
+    padding: 0.8rem 1rem;
+    color: var(--petrole);
+  }
+
+  @media (min-width: 960px) {
+    .vitrine__entete {
+      display: grid;
+      grid-template-columns: minmax(0, 1.72fr) minmax(0, 1fr);
+      gap: 3rem;
+      align-items: end;
+    }
+    .fiche {
+      grid-template-rows: 9rem 1fr;
+    }
+    .vues {
+      grid-auto-flow: row;
+      grid-template-columns: 1fr 1.75fr 1fr;
+      grid-auto-columns: auto;
+      gap: 1.75rem;
+      overflow: visible;
+    }
+    .cadre {
+      height: 28rem;
+    }
+    .site__une {
+      padding: 2.5rem;
+    }
+  }
+  /* Les trois aperçus montent l'un après l'autre (navigateurs récents ; sinon tout est déjà en place) */
+  @media (min-width: 960px) and (prefers-reduced-motion: no-preference) {
+    @supports (animation-timeline: view()) {
+      .vue {
+        animation: monte linear both;
+        animation-timeline: view();
+        animation-range: entry 0% entry 90%;
+      }
+      .vue:nth-child(2) { --de: 11rem; }
+      .vue:nth-child(3) { --de: 17rem; }
+    }
+  }
+  @keyframes monte {
+    from { translate: 0 var(--de, 5rem); }
+  }
+</style>

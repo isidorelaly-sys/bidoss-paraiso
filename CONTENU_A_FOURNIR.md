@@ -1,7 +1,8 @@
 # Contenu à fournir avant la mise en ligne
 
 Tout ce qui est entre crochets sur le site attend une information de votre part.
-Rien n'a été inventé : ni tarif, ni délai, ni chiffre, ni témoignage, ni client.
+Rien n'a été inventé : les tarifs et délais viennent de la grille de l'agent IA (décembre 2026),
+et aucun témoignage ni client n'a été ajouté.
 
 ## Où modifier
 - **Textes de la page d'accueil** : `src/content/textes.ts`
@@ -14,18 +15,9 @@ Rien n'a été inventé : ni tarif, ni délai, ni chiffre, ni témoignage, ni cl
 | # | Élément | Où il apparaît | Fichier |
 |---|---|---|---|
 | 2 | **Prochaines réalisations** (capture dans `assets/realisations/` + accord du client) | Réalisations | `src/content/textes.ts` → `realisations.clients` |
-| 3 | Relire les **réponses de la FAQ** rédigées (aucun tarif ni délai chiffré, renvoi vers WhatsApp) | FAQ | `src/content/textes.ts` → `faq` |
+| 1 | Vérifier que les **prix et délais** du site sont ceux de la boîte de l'agent IA (onglet Offres) | Prix | `src/content/textes.ts` → `offres` |
+| 3 | Relire les **réponses de la FAQ** (elles renvoient aux prix affichés et au devis) | FAQ | `src/content/textes.ts` → `faq` |
 | 15 | Phrase de **propriété intellectuelle** à valider | Mentions légales | idem |
 | 16 | Phrase **données personnelles** à valider | Mentions légales | idem |
 | 17 | **Nom de domaine** : pas pour l'instant, le site utilise l'adresse gratuite Cloudflare Pages (`bidoss-paraiso.pages.dev`). À changer le jour où un domaine est acheté | Liens de partage, sitemap | variable `SITE_URL` |
 | 18 | **Photos réelles** (équipe, terrain, lumière naturelle) — emplacements à prévoir dans une prochaine version | — | — |
-
-## Textes à confirmer
-Votre consigne et le fichier `CONTENU_DU_SITE.md` du kit diffèrent légèrement. Le site suit votre consigne :
-
-| Élément | Sur le site (votre consigne) | Version du kit |
-|---|---|---|
-| Sous-titre | « Logo, site web, fiche Google, réseaux sociaux : on s'occupe de tout. » | « … On s'occupe de tout, vous vous occupez de vos clients. » |
-| Bouton principal | Demander un devis sur WhatsApp | Parler de mon projet sur WhatsApp |
-| Bouton secondaire | Voir la méthode | Voir nos services |
-| Message WhatsApp pré-rempli | « …je souhaite un devis pour ma présence en ligne. » | « …je veux rendre mon entreprise visible en ligne. » |
